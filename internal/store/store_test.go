@@ -1,0 +1,44 @@
+package store
+
+import (
+	"github.com/google/uuid"
+	"testing"
+)
+
+func TestManualOrderingAndValidation(t *testing.T) {
+	a, b, c := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	one, two, three := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	board := Board{Columns: []string{"A", "B", "C"}, ColumnIDs: []string{a, b, c}, Cards: []Card{{ID: one, Title: "One", Color: "Slate", Column: 0}, {ID: two, Title: "Two", Color: "Blue", Column: 1}, {ID: three, Title: "Three", Color: "Green", Column: 1}}}
+	if e := apply(&board, Change{Kind: "move_card", ID: one, ColumnID: b, Before: three}); e != nil {
+		t.Fatal(e)
+	}
+	if board.Cards[1].ID != one || board.Cards[1].Column != 1 {
+		t.Fatal("wrong insertion", board.Cards)
+	}
+	if e := apply(&board, Change{Kind: "move_column", ColumnID: b, Before: a}); e != nil {
+		t.Fatal(e)
+	}
+	if board.Columns[0] != "B" {
+		t.Fatal(board.Columns)
+	}
+	for _, card := range board.Cards {
+		if card.Column != 0 {
+			t.Fatal("card detached from moved column")
+		}
+	}
+	if e := apply(&board, Change{Kind: "move_card", ID: one, ColumnID: uuid.NewString()}); e != ErrInvalid {
+		t.Fatal(e)
+	}
+	if e := apply(&board, Change{Kind: "color", ID: one, Color: "url(evil)"}); e != ErrInvalid {
+		t.Fatal(e)
+	}
+	if ValidType(Type{ID: uuid.NewString(), Name: " ", Columns: []string{"X"}}) {
+		t.Fatal("blank name")
+	}
+	if ValidType(Type{ID: uuid.NewString(), Name: "Type", Columns: []string{}}) {
+		t.Fatal("no columns")
+	}
+	if !ValidType(Type{ID: uuid.NewString(), Name: "Type", Description: "**Markdown**", Columns: []string{"X", "X"}}) {
+		t.Fatal("valid custom type")
+	}
+}

@@ -1,45 +1,69 @@
 # Planner
 
-Manual ticket boards for Razzie Cloud. Pick a board type, name your board, and
-start moving cards. This repository currently contains interactive frontend
-mockups, contributor guidance and a standalone preview server.
+Private ticket boards for Razzie Cloud. Pick a board type, name your board, and
+move cards by hand. The Go service embeds PicoCSS, HTMX and the reviewed frontend;
+PostgreSQL stores each owner's types, boards, cards, colors and manual ordering.
 
-## Preview
+- Drag cards and entire columns, or click/tap a grip and choose **Place here**.
+- Create cards inline, with optional Markdown. Open titles for the detailed editor.
+- Click a card's color circle for six swatches; selection saves immediately.
+- Use Simple, Kanban or Weekly plan, or define a reusable type with custom columns
+  and an optional Markdown description. Boards copy the type's columns.
+- Board previews show column names and card counts. Failed saves keep drafts;
+  concurrent changes require an explicit reload before retrying.
+
+## Run with Razzie Cloud
+
+From the parent checkout, prepare development broker tokens with `make local-auth`,
+then build/start the local stack with its documented Docker Compose workflow.
+Planner is served at <http://planner.localhost:8080>; `LOCAL_PORT` changes the
+shared port. It uses its own `postgres/planner` broker grant and Gateway sign-in.
+Air recompiles source and embedded assets in the development container.
+
+For a direct process, configure a PostgreSQL database and reachable Gateway:
 
 ```sh
-go run scripts/serve.go --addr 127.0.0.1:8765
+export ORIGIN=http://planner.localhost:8080
+export LANDING_ORIGIN=http://home.localhost:8080
+export ACCESS_GATEWAY_URL=http://127.0.0.1:8081
+# Set POSTGRES_URI, or POSTGRES_URI_FROM and broker token/CA files.
+go run ./cmd/planner
 ```
 
-Open <http://127.0.0.1:8765/docs/mockups/index.html>. No database, package install,
-frontend build or network assets are needed. Stop the server with Ctrl+C.
+A direct browser request without a signed Gateway assertion is rejected. Use the
+parent proxy for sign-in. [Configuration, API and storage](docs/reference.md)
+describe all environment variables and deployment requirements.
 
-- Drag cards or whole columns to change their order. Click/tap a grip and then
-  **Place here** to move without dragging; the same controls work with a keyboard.
-- Choose **Simple**, **Kanban**, or **Weekly plan**, or define a type with your
-  own named columns and an optional Markdown description.
-- Create a board using just its type and name. Column order is copied from the
-  type; each board has its own cards and manual order.
-- Add cards inline from the board toolbar or a column, with an optional Markdown
-  description. Card titles open the detailed editor. Each card’s color circle
-  opens six swatches in a small popup; selection applies immediately.
-- Use light/dark mode or **First use** to review the empty-board experience.
+## Check
 
-Changes are sample state in this browser tab's sessionStorage. Closing the tab
-clears them; **Reset demo** resets the current sample workspace. First use has
-its own sample workspace. Fixture requests are local GETs without entered values.
+Run inside this repository, with Go 1.27:
 
-See the [screen guide and screenshots](docs/mockups/README.md) and
-[contributor instructions](AGENTS.md). Authentication, PostgreSQL persistence,
-production Go handlers, images and Compose/Swarm integration are future work.
+```sh
+go build ./...
+go vet ./...
+go test ./...
+go test -race ./...
+```
 
-## Repository status
+Set a disposable loopback `TEST_DATABASE_URL` and
+`CHROMIUM_EXECUTABLE_PATH=/usr/bin/brave` for PostgreSQL and browser coverage.
+The tests create random schemas and remove them afterward. See the
+[verification record](docs/verification.md) for actual checks and limitations.
 
-`planner/` is a Git submodule of the Razzie Cloud parent repository, on `master`
-with origin `git@github.com:razzie-cloud/planner.git`. The reviewed mockups and
-browser checks are recorded in its local initial commit.
+## Design previews
 
-The SSH remote was reachable and empty when registered. This local commit has
-not been pushed. Publish it only on an explicit request, before publishing any
-parent commit that references it; a fresh recursive clone needs that commit to
-be available remotely. Source files are tracked only in Planner; the parent
-tracks `.gitmodules` and the Planner gitlink.
+The [mockup screen guide](docs/mockups/README.md) retains the original browser-tab
+fixtures separately from the service. Run `go run scripts/serve.go` and open
+<http://127.0.0.1:8765/docs/mockups/index.html>. Those previews make no backend
+writes. Production does not use sessionStorage for planner data.
+
+## Repository and release status
+
+This independent `github.com/razzie-cloud/planner` module is registered as the
+parent's `planner/` Git submodule. Its origin is
+`git@github.com:razzie-cloud/planner.git`, on branch `master`.
+
+Commits and the local test image have not been pushed or published. Publish the
+component commit before publishing a parent pin; publish a versioned GHCR image
+before selecting `PLANNER_IMAGE_TAG` for Swarm. The supplied remote was reachable
+and empty when checked. No deployment has run.

@@ -108,15 +108,14 @@ snapshots are disabled.
 
 ## Verification
 
-The browser regression reuses the parent checkout's existing Notes CDP harness:
+The browser regression uses Planner's own CDP harness:
 
 ```sh
-cd ../notes
-CHROMIUM_EXECUTABLE_PATH=/usr/bin/brave go run ../planner/tests/mockups.go
+CHROMIUM_EXECUTABLE_PATH=/usr/bin/brave go run tests/mockups.go
 ```
 
-This check needs the sibling Notes checkout and its cached Go dependencies; the
-mockups and standalone preview server do not. It starts and closes a disposable
+Run the check inside Planner with its Go dependencies available. The static
+mockups and preview server themselves need no modules or installed packages. It starts and closes a disposable
 loopback file server and browser. It saves screenshots beside these pages.
 
 The current acceptance record is in the parent
@@ -130,5 +129,6 @@ IDs, exact shared assets and whitespace were also checked. Representative light/
 dark desktop/mobile screenshots were visually reviewed. Temporary servers and
 browsers close after the run. Other browser engines and physical touch devices
 have not been exercised.
-No production service is present, so service build/vet/race checks, live SSO,
-database acceptance, publication and deployment do not apply to this design work.
+Production now implements this design separately, with signed Gateway identity
+and durable PostgreSQL state. See the [service verification](../verification.md).
+These fixtures remain independent examples and make no real backend writes.

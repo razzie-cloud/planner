@@ -1,0 +1,97 @@
+# Planner service reference
+
+## Data and behavior
+
+Gateway owns accounts and sign-in. Every application request verifies the signed
+v4.public assertion, including its issuer, audience, expiry, UUID/name and method/
+URI binding. Unsigned identity headers never grant access. Every database lookup
+and mutation includes that UUID, including for administrators.
+
+PostgreSQL is authoritative. `board_types` stores immutable custom templates;
+Simple, Kanban and Weekly plan are built-in starting points. `boards` stores each
+board as a JSONB document, with a separate durable revision and owner/id key.
+A board copies the selected type and column names at creation. Columns have stable
+UUIDs; a card's position within its column is determined by the document's order.
+
+Mutations lock one owner-scoped board row, check the submitted revision, apply the
+change and commit a new revision. Column moves remap card positions atomically.
+No external sorting, background worker, Redis, S3 or per-replica state is involved.
+Multiple replicas share PostgreSQL without affinity. Back up the entire database,
+including Goose migration metadata. Append migrations; do not rewrite applied SQL.
+
+Creation uses browser-generated UUIDs so an unchanged retry after a lost response
+does not create another board/type/card. Stale board mutations return 409. The UI
+keeps the draft and offers **Reload board**; reload retains a composer in the same
+stable column and requires the user to retry deliberately. No automatic replay
+chooses a different destination after another user's tab reordered columns.
+
+Limits are 100 characters for board/type names, 80 per column name, 160 for card
+titles, 10,000 for descriptions, 1–64 columns, 200 custom types per owner and
+1,000 cards / 8 MiB per board. Requests are bounded to 64 KiB; board overview pages
+contain at most 50 boards. These fixed bounds keep parsing, UI and transactions
+finite without additional operator settings.
+
+## Routes
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET/HEAD | `/` | Redirect to boards |
+| GET/HEAD | `/boards?page=N` | Owner's board overview |
+| GET/HEAD | `/boards/{id}` | A complete board |
+| GET/HEAD | `/types` | Built-in and owner's custom types |
+| GET/HEAD | `/api/boards/{id}` | Current board for explicit conflict reload |
+| POST | `/api/types` | Create `{id,name,description,columns}` |
+| POST | `/api/boards` | Create `{id,name,type_id}` |
+| POST | `/api/boards/{id}` | Apply a revision-checked change |
+| GET/HEAD | `/static/*` | Public embedded bundles, after host validation |
+| GET/HEAD | `/healthz`, `/readyz` | Private liveness/cached PostgreSQL readiness |
+
+Mutation JSON uses a `kind` of `create_card`, `edit_card`, `color`, `move_card` or
+`move_column`, plus `revision`. Cards use `id`; destinations use `column_id` and
+an optional `before` card/column UUID (empty means end). Only the fields required
+by that operation are used; full client board documents are never accepted.
+POST requires one exact configured `Origin`, JSON content type, bounded bodies
+and a valid signed identity. Unknown JSON fields and trailing content are rejected.
+
+HTMX navigation swaps the complete app/sidebar region, retains the shared header,
+updates history and uses fresh restoration rather than cached private snapshots.
+Unsaved forms guard navigation. Markdown uses the vendored CommonMark safe renderer;
+raw HTML and dangerous links are omitted and images show alt text without fetching.
+The color popup uses native popovers and CSS anchors. Themes follow browser preference.
+No CDN, frontend build or inline script/style is needed.
+
+## Configuration
+
+| Environment variable | Flag | Meaning |
+| --- | --- | --- |
+| `SERVICE_PORT` | `--port` | Listener port, default 8080 |
+| `ORIGIN` | `--origin` | Required exact public app origin/audience |
+| `LANDING_ORIGIN` | `--landing-origin` | Cloud-home link, default https://razzie.cloud |
+| `ACCESS_GATEWAY_URL` | `--access-gateway-url` | Required private/public Gateway key-discovery URL |
+| `POSTGRES_URI` | `--postgres-uri` | Direct database URI; takes precedence over discovery |
+| `POSTGRES_URI_FROM` | `--postgres-uri-from` | Broker URI discovery endpoint |
+| `POSTGRES_PASSWORD_FILE` | `--postgres-password-file` | Optional direct database password file |
+| `BROKER_TOKEN_FILE` | `--broker-token-file` | Scoped broker token file |
+| `BROKER_CA_FILE` | `--broker-ca-file` | Broker TLS CA file |
+| `LOG_LEVEL` | `--log-level` | DEBUG, INFO, WARN or ERROR; default INFO |
+
+Startup has a bounded discovery/connect/migration/key-fetch deadline. Health checks
+run in the background with two-second dependency deadlines, ten-second intervals
+and thirty-second stale-result expiry. The binary's `healthcheck` subcommand probes
+loopback readiness. JSON logs classify failures without backend error text,
+credentials, board titles or descriptions. Normal traffic and healthy probes are quiet.
+
+## Platform and release
+
+Parent Compose builds the dev image with read-only source mounts and a dedicated
+build cache. Caddy strips supplied identity and calls ordinary `/forward_auth`
+for every non-asset path. The exact local app origin is on Gateway's allowlist.
+
+Swarm uses `ghcr.io/razzie-cloud/planner:${PLANNER_IMAGE_TAG}` with two replicas,
+private PostgreSQL discovery and a dedicated broker token/CA mount owned by UID
+10001. Its image tag is selected/exported with the other first-party apps. The
+landing app list includes Planner using the existing Notes icon preset. Updating
+the Swarm app-list config uses the new `landing_apps_v6` name.
+
+Publish the component and infra commits before parent pointers. Image publishing
+runs on explicit Git tags; no tag, push or deployment is implied by validation.

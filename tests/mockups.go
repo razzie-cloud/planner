@@ -1,7 +1,7 @@
 //go:build ignore
 
-// From the parent checkout: cd notes && CHROMIUM_EXECUTABLE_PATH=/usr/bin/brave go run ../planner/tests/mockups.go
-// Reuse the existing Notes CDP harness; no browser test framework is installed.
+// From planner/: CHROMIUM_EXECUTABLE_PATH=/usr/bin/brave go run tests/mockups.go
+// Use the local CDP harness; no browser test framework is installed.
 package main
 
 import (
@@ -18,7 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/razzie-cloud/notes/tests/browser"
+	"github.com/razzie-cloud/planner/tests/browser"
 )
 
 func check(err error) {
@@ -28,7 +28,7 @@ func check(err error) {
 }
 func main() { browser.Main(run) }
 func run() {
-	root := filepath.Join(filepath.Dir(browser.Root()), "planner")
+	root := browser.Root()
 	server := httptest.NewServer(http.FileServer(http.Dir(root)))
 	defer server.Close()
 	var mu sync.Mutex

@@ -1,0 +1,60 @@
+# Planner verification
+
+Checked 3–4 December 2026 against the working service and reviewed design.
+
+## Passed
+
+- `go build ./...`, `go vet ./...` and formatting checks in Planner.
+- `go test ./...`: 90 checks passed across 12 packages, with disposable PostgreSQL
+  and Brave/Chromium enabled. `go test -race ./...` passed the same 90 checks.
+- Database checks cover owner isolation, custom types, persisted descriptions and
+  colors, idempotent creation retries, competing revision updates and column/card
+  association. Tests create/drop random schemas; no production database is used.
+- Production browser checks render boards, overview and types in light/dark at
+  320, 390, 768 and 1440 pixels (24 layouts). They exercise real handlers and
+  PostgreSQL: custom type/board creation, inline cards, swatches, detailed edits,
+  native card dragging, card/column placement, persistence after reload, stale
+  revisions, retained drafts, stable-column reload, shell navigation, draft guards
+  and fresh Back/Forward restoration under the production CSP.
+- Twelve production screenshots were captured and representative desktop/mobile
+  views visually reviewed. Examples: [board](screenshots/board-light-desktop.png),
+  [mobile overview](screenshots/boards-dark-mobile.png),
+  [types](screenshots/types-dark-desktop.png).
+- The independent design regression passed both themes at four widths (32 layouts),
+  with 420 local GETs and forty refreshed screenshots. No draft values or files
+  were sent. The mockups now use Planner's own CDP harness and run independently
+  of sibling repositories.
+- Runtime and Air development images built on the verified local Docker daemon:
+  `razcloud-planner:test` and `razcloud-planner:dev`. No image was published.
+- Parent Compose and its legacy broker-auth override validated using `.env.example`.
+  Raw Swarm Compose interpolation and `make config` validated with example settings
+  and placeholder image tags; no operator environment was overwritten.
+- Infrastructure helper: all 133 isolated tests passed, including Planner's scoped
+  PostgreSQL grant, token UID 10001, two-replica readiness and policy lifecycle.
+- Image-tag selection and development broker-token fixtures passed, including the
+  new Planner token and preserved existing tokens. Shell syntax checks passed.
+- The actual custom Caddy binary passed the existing loopback fixture with Planner's
+  routes included: public bundle caching, protected pages, admin denial, expiry,
+  reload/restart and disabled-cache behavior.
+- Exact logo/favicon/account-header copies, mockup local references/IDs and Git
+  whitespace checks passed. Go dependencies were tidied and license inventory
+  regenerated for the linked service modules.
+
+The local Docker daemon could not create bridge interfaces. The disposable
+PostgreSQL container instead used host networking with `listen_addresses=127.0.0.1`
+on an unused test port, without a volume. Fixture browsers, Caddy servers and the
+database container were stopped afterward. Sandbox socket restrictions required
+running loopback/browser checks outside the filesystem sandbox.
+
+## Remaining acceptance and release work
+
+Live Gateway passkey/SSO, sign-out revocation, actual Swarm rollout, other browser
+engines and physical touch hardware were not exercised. Signed-identity/key-refresh
+and request-binding behavior are covered by the reused verifier tests; browser
+fixtures sign requests using a local test issuer. The Caddy fixture uses authored
+auth responses, not a live Gateway session.
+
+No release tag, push, GHCR publication or deployment ran. The Planner and infra
+component commits are local. Publish them before publishing parent pins, then
+publish/select `PLANNER_IMAGE_TAG` before deploying. Local use also needs
+`make local-auth` to generate the newly added `planner.token` before Compose starts.
