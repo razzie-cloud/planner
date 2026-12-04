@@ -56,6 +56,7 @@ func New(cfg config.Config, storage *store.Store, verifier *gatewayidentity.Veri
 	a.mux.HandleFunc("POST /api/types", a.createType)
 	a.mux.HandleFunc("POST /api/boards", a.createBoard)
 	a.mux.HandleFunc("POST /api/boards/{id}", a.changeBoard)
+	a.mux.HandleFunc("POST /api/boards/{id}/delete", a.deleteBoard)
 	return logging.Middleware(a), nil
 }
 func (a *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -188,6 +189,21 @@ func (a *Server) changeBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, 200, b)
+}
+
+func (a *Server) deleteBoard(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Revision int64 `json:"revision"`
+	}
+	if !decode(r, &input) {
+		a.failure(w, r, store.ErrInvalid)
+		return
+	}
+	if err := a.store.DeleteBoard(r.Context(), user(r).ID, r.PathValue("id"), input.Revision); err != nil {
+		a.failure(w, r, err)
+		return
+	}
+	reply(w, 200, map[string]string{"url": "/boards"})
 }
 
 type pageData struct {

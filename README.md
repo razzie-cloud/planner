@@ -5,12 +5,15 @@ move cards by hand. The Go service embeds PicoCSS, HTMX and the reviewed fronten
 PostgreSQL stores each owner's types, boards, cards, colors and manual ordering.
 
 - Drag cards and entire columns, or click/tap a grip and choose **Place here**.
-- Create cards inline, with optional Markdown. Open titles for the detailed editor.
-- Click a card's color circle for six swatches; selection saves immediately.
+- Create cards inline, with optional Markdown. Click anywhere on a card for the detailed editor.
+- Cards have colored top borders and an attached down-chevron for twelve colors
+  in a 4×3 picker; selection saves immediately.
 - Use Simple, Kanban or Weekly plan, or define a reusable type with custom columns
   and an optional Markdown description. Boards copy the type's columns.
-- Board previews show column names and card counts. Failed saves keep drafts;
+- Board previews show column names and counts inside colored circles. Failed saves keep drafts;
   concurrent changes require an explicit reload before retrying.
+- Create boards in a centered dialog. Delete boards from the board view after
+  confirming permanent removal of the board and its cards.
 
 ## Run with Razzie Cloud
 

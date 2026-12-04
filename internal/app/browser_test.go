@@ -32,8 +32,8 @@ func TestBrowserPlanner(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			for _, title := range []string{"A reading corner", "Try a herb garden", "Pick photos"} {
-				initial, e = s.Change(t.Context(), owner, initial.ID, store.Change{Kind: "create_card", Revision: initial.Revision, ID: uuid.NewString(), Title: title, Description: "**The details** worth keeping.", Color: "Gold", ColumnID: initial.ColumnIDs[0]})
+			for i, title := range []string{"A reading corner", "Try a herb garden", "Pick photos"} {
+				initial, e = s.Change(t.Context(), owner, initial.ID, store.Change{Kind: "create_card", Revision: initial.Revision, ID: uuid.NewString(), Title: title, Description: "**The details** worth keeping.\n\n- A useful list\n- [A local link](#board-heading)", Color: []string{"Gold", "Gold", "Teal"}[i], ColumnID: initial.ColumnIDs[0]})
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -70,6 +70,22 @@ func TestBrowserPlanner(t *testing.T) {
 				for _, path := range []string{"/boards", "/types", "/boards/" + initial.ID} {
 					b.Navigate(testOrigin + path)
 					b.Run(`await wait(()=>document.body.dataset.ready==='true');assert(document.querySelectorAll('h1').length===1,'one heading');assert(document.documentElement.scrollWidth<=innerWidth,'page overflow');assert([...document.images].every(i=>i.complete&&i.naturalWidth),'assets loaded');assert(cspErrors.length===0,'CSP');`)
+					if path == "/boards" {
+						b.Run(`assert(el('.color-count.tone-gold').textContent==='2','gold count');assert(el('.color-count.tone-teal').textContent==='1','teal count');el('#new-board').click();assert(el('#board-create').open,'creation is modal');const box=el('#board-create article').getBoundingClientRect();assert(box.left>=0&&box.right<=innerWidth,'creation fits viewport');assert(Math.abs(box.left+box.width/2-innerWidth/2)<2,'creation centered');assert(document.activeElement.id==='board-name','name focused');`)
+						if width == 390 || width == 1440 {
+							screenshot(t, b, "new-board", theme, width)
+						}
+						b.Escape()
+						b.Run(`await wait(()=>!el('#board-create').open);assert(document.activeElement.id==='new-board','Escape restores creation focus');`)
+					}
+					if path == "/boards/"+initial.ID {
+						b.Run(`assert(el('.ticket-summary strong').textContent==='The details','board Markdown');assert(document.querySelectorAll('.ticket-summary li').length===6,'Markdown lists');el('.ticket-summary strong').click();assert(el('#card-dialog').open,'card body opens editor');el('#card-description').value='<script>alert(1)</script>\n\n![No remote images](https://external.invalid/image.png)\n\n[Unsafe](javascript:alert(1))';el('#card-description').dispatchEvent(new Event('input',{bubbles:true}));assert(!document.querySelector('#card-description-preview img,#card-description-preview script,#card-description-preview a[href^="javascript:"]'),'safe local Markdown');el('#card-dialog [data-close]').click();await frame();el('.ticket-summary a').click();assert(!el('#card-dialog').open,'Markdown links remain independent');el('[data-color]').click();assert(document.querySelectorAll('[data-swatch]').length===12,'twelve colors');const picker=el('#color-picker'),box=picker.getBoundingClientRect();assert(getComputedStyle(picker).gridTemplateColumns.split(' ').length===4,'four swatch columns');assert(box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight,'picker fits viewport');assert(!el('#card-dialog').open,'color control independent');el('[data-swatch="Gold"]').focus();`)
+						if width == 390 || width == 1440 {
+							screenshot(t, b, "colors", theme, width)
+						}
+						b.Call("Input.dispatchKeyEvent", map[string]any{"type": "keyDown", "key": "ArrowDown", "code": "ArrowDown", "windowsVirtualKeyCode": 40})
+						b.Run(`assert(document.activeElement.dataset.swatch==='Cyan','arrow down follows four-column grid');el('#color-picker').hidePopover();`)
+					}
 					if width == 390 || width == 1440 {
 						label := "board"
 						if path == "/boards" {
@@ -91,11 +107,11 @@ func TestBrowserPlanner(t *testing.T) {
 			fail.Store(true)
 			b.Run(`el('#quick-form').requestSubmit();await wait(()=>el('#quick-feedback').textContent.includes('draft is kept'));assert(el('#quick-title').value==='Draft the article','failed save retains draft');`)
 			fail.Store(false)
-			b.Run(`el('#quick-form').requestSubmit();await wait(()=>document.querySelectorAll('.ticket').length===1);window.cardID=el('.ticket').dataset.card;el('[data-color]').click();el('[data-swatch=Violet]').click();await wait(()=>el('.ticket').classList.contains('tone-violet'));el('[data-pick-card]').click();el('[data-place-card="1"][data-before="end"]').click();await wait(()=>el('.ticket').closest('.column').dataset.column==='1');el('[data-pick-column="1"]').click();el('[data-place-column="0"]').click();await wait(()=>document.querySelector('[data-column="0"] .ticket'));assert(el('[data-column="0"] h2').textContent==='Doing','column reorder keeps card');el('[data-edit]').click();assert(el('#card-description').value==='**Keep this detail**','description loaded');el('#card-title').value='Revised article';el('#card-form').requestSubmit();await wait(()=>!el('#card-dialog').open);assert(el('.ticket-title').textContent==='Revised article','edit persisted');`)
+			b.Run(`el('#quick-form').requestSubmit();await wait(()=>document.querySelectorAll('.ticket').length===1);window.cardID=el('.ticket').dataset.card;el('[data-color]').click();el('[data-swatch=Pink]').click();await wait(()=>el('.ticket').classList.contains('tone-pink'));el('[data-pick-card]').click();el('[data-place-card="1"][data-before="end"]').click();await wait(()=>el('.ticket').closest('.column').dataset.column==='1');el('[data-pick-column="1"]').click();el('[data-place-column="0"]').click();await wait(()=>document.querySelector('[data-column="0"] .ticket'));assert(el('[data-column="0"] h2').textContent==='Doing','column reorder keeps card');el('[data-edit]').click();assert(el('#card-description').value==='**Keep this detail**','description loaded');el('#card-title').value='Revised article';el('#card-form').requestSubmit();await wait(()=>!el('#card-dialog').open);assert(el('.ticket-title').textContent==='Revised article','edit persisted');`)
 			var createdURL string
 			json.Unmarshal(b.Eval(`createdURL`), &createdURL)
 			b.Navigate(createdURL)
-			b.Run(`await wait(()=>document.body.dataset.ready==='true');window.shell=el('.topbar');assert(el('.ticket-title').textContent==='Revised article','reload durability');assert(el('.ticket').classList.contains('tone-violet'),'color durability');assert(el('[data-column="0"] h2').textContent==='Doing','column durability');el('[data-add="0"]').click();el('#quick-title').value='Conflict draft';el('#quick-title').dispatchEvent(new Event('input',{bubbles:true}));`)
+			b.Run(`await wait(()=>document.body.dataset.ready==='true');window.shell=el('.topbar');assert(el('.ticket-title').textContent==='Revised article','reload durability');assert(el('.ticket').classList.contains('tone-pink'),'color durability');assert(el('[data-column="0"] h2').textContent==='Doing','column durability');el('[data-add="0"]').click();el('#quick-title').value='Conflict draft';el('#quick-title').dispatchEvent(new Event('input',{bubbles:true}));`)
 			var currentURL string
 			json.Unmarshal(b.Eval(`location.pathname.split('/').pop()`), &currentURL)
 			current, e := s.Board(t.Context(), owner, currentURL)
@@ -107,6 +123,26 @@ func TestBrowserPlanner(t *testing.T) {
 				t.Fatal(e)
 			}
 			b.Run(`el('#quick-form').requestSubmit();await wait(()=>el('#quick-feedback').textContent.includes('saved board changed'));assert(el('#quick-title').value==='Conflict draft','conflict retains draft');el('#reload-current').click();await wait(()=>el('#reload-current').hidden);assert(el('#quick-title').value==='Conflict draft','reload retains draft');assert(el('#quick-card').closest('.column').querySelector('h2').textContent==='Doing','draft follows stable column ID');el('#quick-form').requestSubmit();await wait(()=>document.querySelectorAll('.ticket').length===2);el('.sidebar a[href="/boards"]').click();await wait(()=>!!document.querySelector('#boards-list'));assert(el('.topbar')===shell,'navigation keeps header');el('.sidebar a[href="/types"]').click();await wait(()=>!!document.querySelector('#type-form'));el('#type-name').value='Unsaved';el('#type-name').dispatchEvent(new Event('input',{bubbles:true}));el('.sidebar a[href="/boards"]').click();await frame();assert(!!document.querySelector('#type-form'),'guard retained draft');assert(el('#type-name').value==='Unsaved','guard preserved input');el('#reset-type').click();el('.sidebar a[href="/boards"]').click();await wait(()=>!!document.querySelector('#boards-list'));el('.board-tile h2 a').click();await wait(()=>!!document.querySelector('#board-heading'));history.back();await wait(()=>!!document.querySelector('#boards-list'));history.forward();await wait(()=>!!document.querySelector('#board-heading'));assert(document.querySelectorAll('.column').length===4,'history restores live hooks');assert(cspErrors.length===0,'final CSP');`)
+			b.Run(`window.shell=el('.topbar');el('.sidebar a[href="/boards"]').click();await wait(()=>!!document.querySelector('#boards-list'));`)
+			var tile struct{ X, Y float64 }
+			json.Unmarshal(b.Eval(`(()=>{const box=document.querySelector('.board-tile').getBoundingClientRect();return {X:box.right-12,Y:box.bottom-12}})()`), &tile)
+			b.Call("Input.dispatchMouseEvent", map[string]any{"type": "mouseMoved", "x": tile.X, "y": tile.Y})
+			b.Run(`assert(getComputedStyle(el('.board-tile')).outlineColor==='rgb(196, 155, 68)','gold tile hover outline');`)
+			b.Call("Input.dispatchMouseEvent", map[string]any{"type": "mousePressed", "x": tile.X, "y": tile.Y, "button": "left", "buttons": 1, "clickCount": 1})
+			b.Call("Input.dispatchMouseEvent", map[string]any{"type": "mouseReleased", "x": tile.X, "y": tile.Y, "button": "left", "buttons": 0, "clickCount": 1})
+			b.Run(`await wait(()=>!!document.querySelector('#board-heading'));assert(el('#board-heading').textContent==='Editorial','whole tile opens board');el('[data-edit]').focus();assert(getComputedStyle(el('.ticket')).outlineColor==='rgb(196, 155, 68)','gold card focus outline');el('#delete-board').click();assert(el('#delete-dialog').open,'delete confirmation');el('#delete-dialog [data-close]').click();await frame();assert(document.activeElement.id==='delete-board','cancel restores focus');el('#delete-board').click();`)
+			fail.Store(true)
+			b.Run(`el('#confirm-delete').click();await wait(()=>el('#delete-feedback').textContent.includes('draft is kept'));assert(el('#delete-dialog').open,'failed deletion stays open');assert(document.querySelectorAll('.ticket').length===2,'failed deletion preserves board');`)
+			fail.Store(false)
+			current, e = s.Board(t.Context(), owner, currentURL)
+			if e != nil {
+				t.Fatal(e)
+			}
+			_, e = s.Change(t.Context(), owner, current.ID, store.Change{Kind: "color", Revision: current.Revision, ID: current.Cards[0].ID, Color: "Lime"})
+			if e != nil {
+				t.Fatal(e)
+			}
+			b.Run(`el('#confirm-delete').click();await wait(()=>!el('#delete-reload').hidden);assert(el('#delete-feedback').textContent.includes('saved board changed'),'stale deletion rejected');el('#delete-reload').click();await wait(()=>!el('#delete-dialog').open);assert(el('#reload-current').hidden,'delete reload refreshes revision');el('#delete-board').click();el('#confirm-delete').click();await wait(()=>!!document.querySelector('#boards-list'));assert(document.querySelectorAll('.board-tile').length===1,'deleted board removed');assert(el('.topbar')===shell,'deletion keeps shell');assert(location.pathname==='/boards','deletion navigates overview');el('.board-tile h2 a').click();await wait(()=>!!document.querySelector('#board-heading'));el('#delete-board').click();el('#confirm-delete').click();await wait(()=>!!document.querySelector('#boards-list'));assert(!el('#boards-empty').hidden,'last deletion shows empty state');el('[data-create-board]').click();assert(el('#board-create').open,'empty state opens modal');el('#board-create [data-close-board]').click();await frame();assert(cspErrors.length===0,'final CSP');`)
 			b.AssertNoErrors()
 		})
 	}

@@ -4,7 +4,7 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const escape = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));
-  const colors = ["Slate", "Blue", "Green", "Gold", "Rose", "Violet"];
+  const colors = ["Slate", "Blue", "Green", "Gold", "Rose", "Violet", "Teal", "Cyan", "Lime", "Orange", "Red", "Pink"];
   const parser = new commonmark.Parser();
   const writer = new commonmark.HtmlRenderer({safe: true});
   let state, board, screen;
@@ -87,13 +87,8 @@
   function refreshPreview(input) {
     $("#" + input.dataset.preview).innerHTML = input.value.trim() ? markdown(input.value) : '<p class="muted">Nothing to preview yet.</p>';
   }
-  function descriptionText(value) {
-    const template = document.createElement("template");
-    template.innerHTML = markdown(value);
-    return template.content.textContent.trim().replace(/\s+/g, " ");
-  }
   function colorTrigger(color, id, label) {
-    return `<button type="button" class="color-trigger tone-${color.toLowerCase()}" data-color="${id}" aria-label="Color for ${escape(label)}: ${color}" title="${color}; change color" aria-controls="color-picker" aria-expanded="false"><span class="color-dot" aria-hidden="true"></span></button>`;
+    return `<button type="button" class="color-trigger tone-${color.toLowerCase()}" data-color="${id}" aria-label="Color for ${escape(label)}: ${color}" title="${color}; change color" aria-controls="color-picker" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
   }
   const grip = '<svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="1.2"/><circle cx="10" cy="4" r="1.2"/><circle cx="4" cy="9" r="1.2"/><circle cx="10" cy="9" r="1.2"/><circle cx="4" cy="14" r="1.2"/><circle cx="10" cy="14" r="1.2"/></svg>';
   function placeCard(column, before = "end", title = "Place here") {
@@ -109,13 +104,13 @@
     }
     $("#board-heading").textContent = board.name;
     $("#board-kind").textContent = board.type;
-    document.title = board.name + " · Planner concept · Razzie Cloud";
+    document.title = board.name + " · Planner · Razzie Cloud";
     $("#board-total").textContent = board.cards.length + (board.cards.length === 1 ? " card" : " cards");
     const placeColumn = i => picked?.kind === "column" ? `<button type="button" class="place-column" data-place-column="${i}" aria-label="Place column ${i < board.columns.length ? "before " + escape(board.columns[i]) : "at the end"}">Place here</button>` : "";
     if (composer !== null) document.body.append($("#quick-card"));
     $("#board").innerHTML = board.columns.map((name, i) => {
       const cards = board.cards.filter(c => c.column === i);
-      return `${placeColumn(i)}<section class="column${picked?.kind === "column" && picked.index === i ? " picked" : ""}" data-column="${i}" aria-labelledby="column-${i}"><div class="column-head"><button type="button" class="drag-handle" draggable="true" data-pick-column="${i}" aria-label="Move column ${escape(name)}" aria-pressed="${picked?.kind === "column" && picked.index === i}" title="Drag column, or click to place">${grip}</button><h2 id="column-${i}">${escape(name)}</h2><span class="column-count">${cards.length}</span></div><div class="card-list">${cards.map(card => `${placeCard(i, card.id, "Place before " + card.title)}<article class="ticket tone-${card.color.toLowerCase()}${picked?.kind === "card" && picked.id === card.id ? " picked" : ""}" draggable="true" data-card="${card.id}" aria-label="${escape(card.title)}"><div class="ticket-top"><button type="button" class="drag-handle" data-pick-card="${card.id}" aria-label="Move ${escape(card.title)}" aria-pressed="${picked?.kind === "card" && picked.id === card.id}" title="Drag card, or click to place">${grip}</button><button type="button" class="ticket-title" data-edit="${card.id}">${escape(card.title)}</button>${colorTrigger(card.color, card.id, card.title)}</div>${card.description ? `<p class="ticket-summary">${escape(descriptionText(card.description))}</p>` : ""}</article>`).join("")}${placeCard(i, "end", "Place at the end of " + name)}</div><button type="button" class="column-add" data-add="${i}">+ Add card</button></section>`;
+      return `${placeColumn(i)}<section class="column${picked?.kind === "column" && picked.index === i ? " picked" : ""}" data-column="${i}" aria-labelledby="column-${i}"><div class="column-head"><button type="button" class="drag-handle" draggable="true" data-pick-column="${i}" aria-label="Move column ${escape(name)}" aria-pressed="${picked?.kind === "column" && picked.index === i}" title="Drag column, or click to place">${grip}</button><h2 id="column-${i}">${escape(name)}</h2><span class="column-count">${cards.length}</span></div><div class="card-list">${cards.map(card => `${placeCard(i, card.id, "Place before " + card.title)}<article class="ticket tone-${card.color.toLowerCase()}${picked?.kind === "card" && picked.id === card.id ? " picked" : ""}" draggable="true" data-card="${card.id}" aria-label="${escape(card.title)}"><div class="ticket-top"><button type="button" class="drag-handle" data-pick-card="${card.id}" aria-label="Move ${escape(card.title)}" aria-pressed="${picked?.kind === "card" && picked.id === card.id}" title="Drag card, or click to place">${grip}</button><button type="button" class="ticket-title" data-edit="${card.id}">${escape(card.title)}</button>${colorTrigger(card.color, card.id, card.title)}</div>${card.description ? `<div class="ticket-summary markdown">${markdown(card.description)}</div>` : ""}</article>`).join("")}${placeCard(i, "end", "Place at the end of " + name)}</div><button type="button" class="column-add" data-add="${i}">+ Add card</button></section>`;
     }).join("") + placeColumn(board.columns.length);
     $("#placement-status").hidden = !picked;
     if (picked) {
@@ -126,7 +121,7 @@
   }
   function renderBoards() {
     $("#boards-empty").hidden = state.boards.length > 0;
-    $("#boards-list").innerHTML = state.boards.map(b => `<article class="board-tile"><span class="eyebrow">${escape(b.type)}</span><h2><a href="${pageURL("index.html", b.id)}" hx-get="${pageURL("index.html", b.id)}" hx-target="#planner-app" hx-swap="outerHTML">${escape(b.name)}</a></h2><ol class="mini-columns" aria-label="Columns in order">${b.columns.map((name, i) => `<li><span>${escape(name)}</span><small>${b.cards.filter(c => c.column === i).length}</small></li>`).join("")}</ol><small>${b.cards.length} cards · ${b.columns.length} columns</small></article>`).join("");
+    $("#boards-list").innerHTML = state.boards.map(b => `<article class="board-tile"><span class="eyebrow">${escape(b.type)}</span><h2><a href="${pageURL("index.html", b.id)}" hx-get="${pageURL("index.html", b.id)}" hx-target="#planner-app" hx-swap="outerHTML">${escape(b.name)}</a></h2><ol class="mini-columns" aria-label="Columns in order">${b.columns.map((name, i) => `<li><span>${escape(name)}</span><span class="color-counts">${colors.map(color => { const count = b.cards.filter(c => c.column === i && c.color === color).length; return count ? `<span class="color-count tone-${color.toLowerCase()}" aria-label="${count} ${color} ${count === 1 ? "card" : "cards"}" title="${color}: ${count}">${count}</span>` : ""; }).join("") || '<small>0</small>'}</span></li>`).join("")}</ol><small>${b.cards.length} cards · ${b.columns.length} columns</small></article>`).join("");
   }
   function renderTypes() {
     $("#types-list").innerHTML = state.types.map(type => `<article class="type-card"><div class="section-heading"><h2>${escape(type.name)}</h2><span class="badge">${type.builtin ? "Starter" : "Custom"}</span></div>${type.description ? `<div class="markdown">${markdown(type.description)}</div>` : '<p class="hint">No description</p>'}<ol class="column-chips" aria-label="Columns in order">${type.columns.map(c => `<li>${escape(c)}</li>`).join("")}</ol><button type="button" class="secondary outline" data-use-type="${escape(type.id)}">Create board</button></article>`).join("");
@@ -149,9 +144,9 @@
     }
   }
   let opener;
-  let boardOpener;
   function openDialog(id, trigger) {
     opener = trigger || document.activeElement;
+    opener?.focus({preventScroll:true});
     const dialog = $(id);
     $$(".form-feedback", dialog).forEach(el => { el.textContent = ""; });
     dialog.showModal();
@@ -159,20 +154,19 @@
   document.addEventListener("close", event => {
     const dialog = event.target;
     if (!dialog.matches?.("dialog")) return;
-    dirtyForms.delete("card-form");
+    const form = $("form", dialog);
+    if (form) dirtyForms.delete(form.id);
     if (document.activeElement !== document.body && !dialog.contains(document.activeElement)) return;
     if (opener?.isConnected) opener.focus(); else $("#main").focus();
   }, true);
   function openBoard(typeID, trigger) {
-    if (!$("#board-create").hidden) { $("#board-name").focus(); return; }
-    boardOpener = trigger;
+    if ($("#board-create").open) { $("#board-name").focus(); return; }
     $("#board-form").reset();
     delete $("#board-form").dataset.requestID;
     $("#board-type").innerHTML = state.types.map(t => `<option value="${escape(t.id)}">${escape(t.name)} · ${t.columns.length} columns</option>`).join("");
     $("#board-type").value = typeID || "kanban";
     previewType();
-    $("#board-create").hidden = false;
-    $("#boards-content")?.classList.add("creating-board");
+    openDialog("#board-create", trigger);
     $("#board-name").focus();
   }
   function previewType() {
@@ -298,16 +292,42 @@
 
   document.addEventListener("click", async event => {
     const button = event.target.closest("button");
-    if (!button) return;
-    if (button.hasAttribute("data-close")) { button.closest("dialog").close(); dirtyForms.delete("card-form"); }
+    if (!button) {
+      const ticket = event.target.closest(".ticket");
+      if (ticket && !event.target.closest("a,input,textarea,select,summary") && !window.getSelection()?.toString()) openCard(ticket.dataset.card, $("[data-edit]", ticket));
+      return;
+    }
+    if (button.hasAttribute("data-close")) button.closest("dialog").close();
     if (button.id === "reload-current") await reloadBoard();
-    if (button.hasAttribute("data-close-board")) { dirtyForms.delete("board-form"); $("#board-create").hidden = true; $("#boards-content")?.classList.remove("creating-board"); boardOpener?.focus(); }
+    if (button.hasAttribute("data-close-board")) $("#board-create").close();
+    if (button.id === "delete-board") {
+      $("#delete-summary").textContent = `Delete “${board.name}” and its ${board.cards.length} ${board.cards.length === 1 ? "card" : "cards"}?`;
+      $("#delete-reload").hidden = true;
+      openDialog("#delete-dialog", button);
+    }
+    if (button.id === "delete-reload") {
+      await reloadBoard();
+      $("#delete-dialog").close();
+    }
+    if (button.id === "confirm-delete") {
+      button.disabled = true;
+      try {
+        const result = await mutate("/api/boards/" + board.id + "/delete", {revision:board.revision});
+        dirtyForms.clear();
+        $("#delete-dialog").close();
+        navigate(result.url);
+      } catch (error) {
+        $("#delete-feedback").textContent = error.message;
+        $("#delete-reload").hidden = $("#reload-current").hidden;
+      } finally { button.disabled = false; }
+    }
     if (button.hasAttribute("data-color")) openColor(button);
     if (button.hasAttribute("data-swatch")) {
       if (pendingColor) return;
       const color = button.dataset.swatch;
       if (colorSource.dataset.color === "editor") {
         $("#card-form").dataset.color = color;
+        dirtyForms.add("card-form");
         colorSource.className = "color-trigger tone-" + color.toLowerCase();
         colorSource.setAttribute("aria-label", "Card color: " + color);
         colorSource.title = color + "; change color";
@@ -338,7 +358,7 @@
     if (button.id === "new-card" || button.hasAttribute("data-add")) openComposer(Number(button.dataset.add || 0));
     if (button.hasAttribute("data-edit")) openCard(button.dataset.edit, button);
     if (button.id === "add-column") { dirtyForms.add("type-form"); const row = columnRow(); $("input", row).focus(); }
-    if (button.id === "new-type") { $("#board-create").hidden = true; $("#type-name").focus(); }
+    if (button.id === "new-type") $("#type-name").focus();
     if (button.id === "reset-type") { dirtyForms.delete("type-form"); resetType(); $("#type-name").focus(); }
     const row = button.closest(".column-row");
     if (row && button.hasAttribute("data-pick-type")) {
@@ -374,7 +394,7 @@
     if (event.target.hasAttribute("data-swatch") && ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(event.key)) {
       event.preventDefault();
       const swatches = $$("[data-swatch]");
-      const delta = ["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : -1;
+      const delta = {ArrowRight:1, ArrowLeft:-1, ArrowDown:4, ArrowUp:-4}[event.key];
       swatches[(swatches.indexOf(event.target) + delta + swatches.length) % swatches.length].focus();
     }
   });
@@ -399,7 +419,7 @@
     try {
       if (form.id === "board-form") {
         const result = await mutate("/api/boards", {id:requestID, name:$("#board-name").value.trim(), type_id:$("#board-type").value});
-        dirtyForms.delete(form.id); navigate(result.url);
+        dirtyForms.delete(form.id); $("#board-create").close(); navigate(result.url);
       }
       if (form.id === "type-form") {
         const name = $("#type-name").value.trim();

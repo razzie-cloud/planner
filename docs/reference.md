@@ -43,6 +43,7 @@ finite without additional operator settings.
 | POST | `/api/types` | Create `{id,name,description,columns}` |
 | POST | `/api/boards` | Create `{id,name,type_id}` |
 | POST | `/api/boards/{id}` | Apply a revision-checked change |
+| POST | `/api/boards/{id}/delete` | Delete the owner’s board with `{revision}` |
 | GET/HEAD | `/static/*` | Public embedded bundles, after host validation |
 | GET/HEAD | `/healthz`, `/readyz` | Private liveness/cached PostgreSQL readiness |
 
@@ -57,7 +58,15 @@ HTMX navigation swaps the complete app/sidebar region, retains the shared header
 updates history and uses fresh restoration rather than cached private snapshots.
 Unsaved forms guard navigation. Markdown uses the vendored CommonMark safe renderer;
 raw HTML and dangerous links are omitted and images show alt text without fetching.
-The color popup uses native popovers and CSS anchors. Themes follow browser preference.
+Board and card surfaces open their destination/editor and show gold hover/focus
+outlines; nested controls and Markdown links retain their actions. Descriptions
+render safe Markdown directly on cards. A colored top border joins a down-chevron
+color tab. The twelve-color popup uses a four-column native popover and CSS anchors.
+Overview columns count cards inside their color circles. Board creation uses a
+centered native dialog, including when started from a type. Deletion confirms
+permanent removal of the board and all cards, then checks the owner and revision
+under the same row lock as edits. Stale deletion requires explicit reload and
+confirmation again. Themes follow browser preference.
 No CDN, frontend build or inline script/style is needed.
 
 ## Configuration
@@ -90,7 +99,7 @@ for every non-asset path. The exact local app origin is on Gateway's allowlist.
 Swarm uses `ghcr.io/razzie-cloud/planner:${PLANNER_IMAGE_TAG}` with two replicas,
 private PostgreSQL discovery and a dedicated broker token/CA mount owned by UID
 10001. Its image tag is selected/exported with the other first-party apps. The
-landing app list includes Planner using the existing Notes icon preset. Updating
+landing app list includes Planner using its dedicated board-and-cards icon preset. Updating
 the Swarm app-list config uses the new `landing_apps_v6` name.
 
 Publish the component and infra commits before parent pointers. Image publishing

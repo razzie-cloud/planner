@@ -13,8 +13,13 @@ Independent Go module `github.com/razzie-cloud/planner`, registered as the paren
   built-in defaults and variable ordered columns. No background movement or sorting.
 - Embed local PicoCSS/HTMX, the exact shared logo/account header and CommonMark safe
   renderer. Keep app/sidebar swaps, fresh history restoration and draft guards.
-  Cards use a single color circle with an accessible six-swatch popover. Creation
-  stays inline; retain one detailed card editor and non-drag placement controls.
+  Cards use a colored top border with an attached down-chevron color control and
+  an accessible twelve-swatch popover in four columns. Cards and board tiles have
+  gold hover/focus outlines and open from their whole surface; preserve nested
+  controls and Markdown links. Render card descriptions as safe Markdown.
+  Board creation uses a centered dialog; card creation stays inline. Retain one
+  detailed card editor and non-drag placement controls. Board deletion requires
+  explicit confirmation and the current revision under the same scoped row lock.
 - Preserve private readiness, graceful shutdown, bounded discovery and classified
   JSON logs. Do not log request content or raw backend errors. Append migrations.
 - Keep design fixtures in `docs/mockups/` separate from real APIs and persistence.

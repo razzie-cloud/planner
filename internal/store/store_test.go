@@ -42,3 +42,20 @@ func TestManualOrderingAndValidation(t *testing.T) {
 		t.Fatal("valid custom type")
 	}
 }
+
+func TestAllCardColors(t *testing.T) {
+	board := Board{Columns: []string{"A"}, ColumnIDs: []string{uuid.NewString()}}
+	id := uuid.NewString()
+	for i, color := range Colors {
+		kind := "color"
+		if i == 0 {
+			kind = "create_card"
+		}
+		if err := apply(&board, Change{Kind: kind, ID: id, Title: "Card", ColumnID: board.ColumnIDs[0], Color: color}); err != nil {
+			t.Fatalf("%s: %v", color, err)
+		}
+		if board.Cards[0].Color != color {
+			t.Fatalf("color %s not applied", color)
+		}
+	}
+}

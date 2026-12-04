@@ -225,3 +225,94 @@ func TestDurabilityOwnershipAndConcurrentMoves(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestBoardDeletionAndColorPreview(t *testing.T) {
+	s := testStorage(t)
+	owner, other := uuid.New(), uuid.New()
+	board, err := s.CreateBoard(t.Context(), owner, uuid.NewString(), "Delete me", "simple")
+	if err != nil {
+		t.Fatal(err)
+	}
+	board, err = s.Change(t.Context(), owner, board.ID, store.Change{Kind: "create_card", Revision: board.Revision, ID: uuid.NewString(), Title: "A card", Description: "Private description", Color: "Teal", ColumnID: board.ColumnIDs[0]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	boards, _, err := s.Boards(t.Context(), owner, 0)
+	if err != nil || len(boards) != 1 || len(boards[0].Cards) != 1 {
+		t.Fatal("overview", boards, err)
+	}
+	preview := boards[0].Cards[0]
+	if preview.Color != "Teal" || preview.Column != 0 || preview.Description != "" || preview.Title != "" {
+		t.Fatal("overview must include color counts without descriptions/titles", preview)
+	}
+	signer := newTestSigner(t, testOrigin)
+	handler, err := New(config.Config{Origin: testOrigin}, s, signer.verifier, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, origin, body string
+		owner              uuid.UUID
+		signed             bool
+		want               int
+	}{
+		{"unsigned", testOrigin, `{"revision":2}`, owner, false, 401},
+		{"wrong origin", "https://other.example", `{"revision":2}`, owner, true, 403},
+		{"other owner", testOrigin, `{"revision":2}`, other, true, 404},
+		{"missing revision", testOrigin, `{}`, owner, true, 422},
+		{"unknown field", testOrigin, `{"revision":2,"extra":true}`, owner, true, 422},
+		{"stale revision", testOrigin, `{"revision":1}`, owner, true, 409},
+		{"delete", testOrigin, `{"revision":2}`, owner, true, 200},
+		{"already deleted", testOrigin, `{"revision":2}`, owner, true, 404},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest("POST", testOrigin+"/api/boards/"+board.ID+"/delete", strings.NewReader(tc.body))
+			r.Header.Set("Origin", tc.origin)
+			r.Header.Set("Content-Type", "application/json")
+			if tc.signed {
+				signer.sign(r, testOrigin, tc.owner)
+			}
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, r)
+			if w.Code != tc.want {
+				t.Fatalf("status %d: %s", w.Code, w.Body.String())
+			}
+			_, err := s.Board(t.Context(), owner, board.ID)
+			if tc.want == 200 || tc.name == "already deleted" {
+				if err != sql.ErrNoRows {
+					t.Fatal("board survived deletion", err)
+				}
+			} else if err != nil {
+				t.Fatal("failed deletion removed board", err)
+			}
+		})
+	}
+	boards, _, err = s.Boards(t.Context(), owner, 0)
+	if err != nil || len(boards) != 0 {
+		t.Fatal("deleted board in overview", boards, err)
+	}
+}
+
+func TestDeleteSerializesWithChanges(t *testing.T) {
+	s := testStorage(t)
+	owner := uuid.New()
+	b, err := s.CreateBoard(t.Context(), owner, uuid.NewString(), "Race", "simple")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	var deleted, changed error
+	wg.Go(func() { deleted = s.DeleteBoard(t.Context(), owner, b.ID, b.Revision) })
+	wg.Go(func() {
+		_, changed = s.Change(t.Context(), owner, b.ID, store.Change{Kind: "create_card", Revision: b.Revision, ID: uuid.NewString(), Title: "Concurrent card", Color: "Cyan", ColumnID: b.ColumnIDs[0]})
+	})
+	wg.Wait()
+	loaded, err := s.Board(t.Context(), owner, b.ID)
+	if deleted == nil {
+		if changed != sql.ErrNoRows || err != sql.ErrNoRows {
+			t.Fatal("deleted board resurrected", changed, err)
+		}
+	} else if deleted != store.ErrConflict || changed != nil || err != nil || len(loaded.Cards) != 1 {
+		t.Fatal("concurrent edit must prevent stale deletion", deleted, changed, err)
+	}
+}

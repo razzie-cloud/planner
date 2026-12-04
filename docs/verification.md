@@ -46,6 +46,41 @@ on an unused test port, without a volume. Fixture browsers, Caddy servers and th
 database container were stopped afterward. Sandbox socket restrictions required
 running loopback/browser checks outside the filesystem sandbox.
 
+## Planner UI follow-up — 4 December 2026
+
+- Build and vet passed. Full and race suites each passed all 101 checks across
+  twelve packages with disposable loopback PostgreSQL and Brave/Chromium enabled.
+- Browser checks cover light/dark at 320, 390, 768 and 1440 pixels: the overview,
+  board and type pages, centered board-creation dialogs and the twelve-color
+  4×3 picker. Twenty production screenshots were captured/refreshed; representative
+  light/dark desktop/mobile pages, dialogs and popovers were visually reviewed.
+- Confirmed whole-tile mouse navigation with a gold hover outline, card-body
+  editing and gold focus outlines, Markdown lists/emphasis with independent links,
+  safe Markdown previews, four-column arrow-key movement and Escape/focus return.
+  New colors persist after reload; previews count each column by color.
+- Confirmed deletion cancellation, retained board on failed save, stale-revision
+  rejection, explicit reload/reconfirmation, successful deletion, shell/URL updates
+  and the last-board empty state. HTTP/database tests reject unsigned requests,
+  wrong Origin, other owners, malformed input and stale revisions, and serialize
+  concurrent deletion with edits without resurrecting deleted boards.
+- Existing drag/placement, stable-column drafts, conflicts, navigation/history
+  and production CSP checks still pass. No dependencies or migrations were added.
+
+This follow-up used a temporary PostgreSQL container without volumes. It did not
+restart the local application stack, publish images or deploy. Static mockup pages
+retain the earlier proposal; current previews are in `docs/screenshots/`.
+
+The footer simplification removed the slogan from all three production screens
+and both themes of the static concepts. Build/vet and all 101 race-suite checks
+passed; production screenshots were refreshed. The mockup browser check passed
+32 layouts and 420 local GETs, refreshing its previews. The shared project/brand
+guidance now requires slogans to serve a clear user purpose.
+
+The overview heading now uses only “Your boards”, removing its decorative
+introductory line and subtitle from production and both mockup themes. Build,
+vet, all 101 race-suite checks and the 32-layout mockup browser check passed;
+production/mockup previews were refreshed and the mobile result visually checked.
+
 ## Remaining acceptance and release work
 
 Live Gateway passkey/SSO, sign-out revocation, actual Swarm rollout, other browser

@@ -18,7 +18,7 @@ var ErrLimit = errors.New("planner capacity reached")
 
 const PageSize = 50
 
-var Colors = []string{"Slate", "Blue", "Green", "Gold", "Rose", "Violet"}
+var Colors = []string{"Slate", "Blue", "Green", "Gold", "Rose", "Violet", "Teal", "Cyan", "Lime", "Orange", "Red", "Pink"}
 
 type Type struct {
 	ID          string   `json:"id"`
@@ -194,7 +194,7 @@ func (s *Store) Boards(ctx context.Context, owner uuid.UUID, page int) ([]Board,
 	if page < 0 || page > 10000 {
 		return nil, false, ErrInvalid
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT jsonb_set(data,'{cards}',COALESCE((SELECT jsonb_agg(jsonb_build_object('column',c->'column')) FROM jsonb_array_elements(data->'cards') c),'[]'::jsonb)),revision FROM boards WHERE owner=$1 ORDER BY created_at DESC,id DESC LIMIT $2 OFFSET $3`, owner, PageSize+1, page*PageSize)
+	rows, err := s.db.QueryContext(ctx, `SELECT jsonb_set(data,'{cards}',COALESCE((SELECT jsonb_agg(jsonb_build_object('column',c->'column','color',c->'color')) FROM jsonb_array_elements(data->'cards') c),'[]'::jsonb)),revision FROM boards WHERE owner=$1 ORDER BY created_at DESC,id DESC LIMIT $2 OFFSET $3`, owner, PageSize+1, page*PageSize)
 	if err != nil {
 		return nil, false, err
 	}
@@ -215,6 +215,28 @@ func (s *Store) Boards(ctx context.Context, owner uuid.UUID, page int) ([]Board,
 		boards = boards[:PageSize]
 	}
 	return boards, more, nil
+}
+
+func (s *Store) DeleteBoard(ctx context.Context, owner uuid.UUID, id string, revision int64) error {
+	if !validID(id) || revision < 1 {
+		return ErrInvalid
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var current int64
+	if err = tx.QueryRowContext(ctx, "SELECT revision FROM boards WHERE owner=$1 AND id=$2 FOR UPDATE", owner, id).Scan(&current); err != nil {
+		return err
+	}
+	if current != revision {
+		return ErrConflict
+	}
+	if _, err = tx.ExecContext(ctx, "DELETE FROM boards WHERE owner=$1 AND id=$2", owner, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 type Change struct {
