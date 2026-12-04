@@ -58,6 +58,7 @@ small,.muted,.hint { color:var(--pico-muted-color); }
 .app-layout { display:grid; grid-template-columns:210px minmax(0,1fr); min-height:calc(100vh - 78px); }
 .sidebar { display:flex; flex-direction:column; gap:1.7rem; min-width:0; padding:1.8rem 1rem; background:var(--sidebar); border-right:1px solid var(--pico-muted-border-color); }
 .sidebar nav,.sidebar nav ul,.sidebar nav li { display:block; margin:0; padding:0; }
+.sidebar nav ul.board-links { display:block; margin-left:.75rem; }
 .sidebar .eyebrow { padding:0 .7rem; }
 .sidebar nav a { display:flex; gap:.5rem; align-items:center; margin:0 0 .3rem; padding:.65rem .7rem; border-radius:.4rem; color:var(--pico-muted-color); text-decoration:none; font-size:.85rem; overflow-wrap:anywhere; }
 .sidebar nav a[aria-current="page"] { background:var(--nav-active); color:var(--nav-ink); font-weight:650; }

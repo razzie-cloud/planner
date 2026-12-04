@@ -217,6 +217,8 @@ type pageData struct {
 type view struct {
 	Screen, Title, State, Home, Account string
 	User                                identity
+	BoardLinks                          []store.BoardLink
+	CurrentBoard                        string
 }
 
 func (a *Server) page(w http.ResponseWriter, r *http.Request) {
@@ -267,7 +269,16 @@ func (a *Server) page(w http.ResponseWriter, r *http.Request) {
 	if d.Board != nil {
 		title = d.Board.Name
 	}
-	v := view{d.Screen, title, string(raw), a.cfg.LandingOrigin, a.verifier.AccountURL(a.cfg.LandingOrigin), user(r)}
+	links, e := a.store.BoardLinks(r.Context(), user(r).ID)
+	if e != nil {
+		a.failure(w, r, e)
+		return
+	}
+	v := view{Screen: d.Screen, Title: title, State: string(raw), Home: a.cfg.LandingOrigin,
+		Account: a.verifier.AccountURL(a.cfg.LandingOrigin), User: user(r), BoardLinks: links}
+	if d.Board != nil {
+		v.CurrentBoard = d.Board.ID
+	}
 	fragment := r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-History-Restore-Request") != "true"
 	var out bytes.Buffer
 	if e = web.Render(&out, v, fragment); e != nil {

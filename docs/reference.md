@@ -56,6 +56,8 @@ and a valid signed identity. Unknown JSON fields and trailing content are reject
 
 HTMX navigation swaps the complete app/sidebar region, retains the shared header,
 updates history and uses fresh restoration rather than cached private snapshots.
+The sidebar lists all of the owner's boards beneath “Your boards”, with a small
+indent and the current board highlighted, independently of overview pagination.
 Unsaved forms guard navigation. Markdown uses the vendored CommonMark safe renderer;
 raw HTML and dangerous links are omitted and images show alt text without fetching.
 Board and card surfaces open their destination/editor and show gold hover/focus

@@ -316,3 +316,67 @@ func TestDeleteSerializesWithChanges(t *testing.T) {
 		t.Fatal("concurrent edit must prevent stale deletion", deleted, changed, err)
 	}
 }
+
+func TestSidebarBoards(t *testing.T) {
+	s := testStorage(t)
+	owner := uuid.New()
+	signer := newTestSigner(t, testOrigin)
+	handler, err := New(config.Config{Origin: testOrigin}, s, signer.verifier, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	getSidebar := func(path string, fragment bool) string {
+		t.Helper()
+		r := httptest.NewRequest("GET", testOrigin+path, nil)
+		if fragment {
+			r.Header.Set("HX-Request", "true")
+		}
+		signer.sign(r, testOrigin, owner)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != 200 {
+			t.Fatalf("%s: status %d", path, w.Code)
+		}
+		_, sidebar, ok := strings.Cut(w.Body.String(), `<aside class="sidebar">`)
+		if !ok {
+			t.Fatal("missing sidebar")
+		}
+		sidebar, _, _ = strings.Cut(sidebar, "</aside>")
+		return sidebar
+	}
+	if strings.Contains(getSidebar("/boards", false), `class="board-links"`) {
+		t.Fatal("empty sidebar has board links")
+	}
+	var boards []store.Board
+	for i := 0; i < store.PageSize+1; i++ {
+		b, err := s.CreateBoard(t.Context(), owner, uuid.NewString(), fmt.Sprintf("Board <%d>", i), "simple")
+		if err != nil {
+			t.Fatal(err)
+		}
+		boards = append(boards, b)
+	}
+	other, err := s.CreateBoard(t.Context(), uuid.New(), uuid.NewString(), "Private board", "simple")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/boards", "/boards?page=1", "/types", "/boards/" + boards[0].ID} {
+		for _, fragment := range []bool{false, true} {
+			sidebar := getSidebar(path, fragment)
+			if strings.Contains(sidebar, other.ID) || strings.Contains(sidebar, other.Name) {
+				t.Fatal("sidebar exposes another owner's board")
+			}
+			for i, b := range boards {
+				if strings.Count(sidebar, `href="/boards/`+b.ID+`"`) != 1 || !strings.Contains(sidebar, fmt.Sprintf("Board &lt;%d&gt;", i)) {
+					t.Fatalf("%s: missing or duplicate board %d", path, i)
+				}
+			}
+			current := strings.Count(sidebar, `aria-current="page"`)
+			if current != 1 {
+				t.Fatalf("%s: expected one current navigation link, got %d", path, current)
+			}
+			if strings.HasPrefix(path, "/boards/") && !strings.Contains(sidebar, `hx-get="`+path+`" hx-target="#planner-app" hx-swap="outerHTML" aria-current="page"`) {
+				t.Fatal("selected board is not marked current")
+			}
+		}
+	}
+}

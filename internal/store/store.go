@@ -217,6 +217,27 @@ func (s *Store) Boards(ctx context.Context, owner uuid.UUID, page int) ([]Board,
 	return boards, more, nil
 }
 
+type BoardLink struct {
+	ID, Name string
+}
+
+func (s *Store) BoardLinks(ctx context.Context, owner uuid.UUID) ([]BoardLink, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id,data->>'name' FROM boards WHERE owner=$1 ORDER BY created_at DESC,id DESC`, owner)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var links []BoardLink
+	for rows.Next() {
+		var link BoardLink
+		if err := rows.Scan(&link.ID, &link.Name); err != nil {
+			return nil, err
+		}
+		links = append(links, link)
+	}
+	return links, rows.Err()
+}
+
 func (s *Store) DeleteBoard(ctx context.Context, owner uuid.UUID, id string, revision int64) error {
 	if !validID(id) || revision < 1 {
 		return ErrInvalid

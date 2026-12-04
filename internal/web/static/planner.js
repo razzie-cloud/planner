@@ -130,11 +130,6 @@
     if (screen === "board") renderBoard();
     if (screen === "boards") renderBoards();
     if (screen === "types") renderTypes();
-    const link = $("[data-current-board]");
-    if (link) {
-      link.parentElement.hidden = !board;
-      if (board) { link.textContent = board.name; link.href = pageURL("index.html", board.id); link.setAttribute("hx-get", link.href); link.setAttribute("hx-target", "#planner-app"); link.setAttribute("hx-swap", "outerHTML"); }
-    }
     htmx.process($("#planner-app"));
     if (screen === "boards") {
       const more = document.createElement("nav"); more.className = "inline"; more.setAttribute("aria-label", "Board pages");

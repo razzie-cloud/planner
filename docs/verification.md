@@ -81,6 +81,14 @@ introductory line and subtitle from production and both mockup themes. Build,
 vet, all 101 race-suite checks and the 32-layout mockup browser check passed;
 production/mockup previews were refreshed and the mobile result visually checked.
 
+The sidebar now lists all owner-scoped board names under “Your boards” on every
+screen, including boards beyond the overview's 50-item page, with a left indent
+and current-board highlighting. Build/vet and the full/race suites passed all
+102 checks using disposable loopback PostgreSQL and Brave. Coverage includes
+empty lists, escaped names, ownership, direct/HTMX views, board switching and
+the existing draft/history guards. Both themes passed at 320/390/768/1440 pixels;
+production previews were refreshed and desktop/mobile examples visually checked.
+
 ## Remaining acceptance and release work
 
 Live Gateway passkey/SSO, sign-out revocation, actual Swarm rollout, other browser
