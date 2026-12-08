@@ -262,6 +262,7 @@ func (s *Store) DeleteBoard(ctx context.Context, owner uuid.UUID, id string, rev
 
 type Change struct {
 	Kind        string `json:"kind"`
+	Name        string `json:"name"`
 	Revision    int64  `json:"revision"`
 	ID          string `json:"id"`
 	Title       string `json:"title"`
@@ -289,6 +290,17 @@ func apply(b *Board, c Change) error {
 		}
 	}
 	switch c.Kind {
+	case "rename_board":
+		name := strings.TrimSpace(c.Name)
+		if !text(name, 100, true) {
+			return ErrInvalid
+		}
+		b.Name = name
+	case "delete_card":
+		if ci < 0 {
+			return sql.ErrNoRows
+		}
+		b.Cards = append(b.Cards[:ci], b.Cards[ci+1:]...)
 	case "create_card":
 		card := Card{c.ID, strings.TrimSpace(c.Title), c.Description, c.Color, column}
 		if !validCard(card) || column < 0 {

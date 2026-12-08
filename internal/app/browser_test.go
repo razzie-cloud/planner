@@ -79,6 +79,18 @@ func TestBrowserPlanner(t *testing.T) {
 						b.Run(`await wait(()=>!el('#board-create').open);assert(document.activeElement.id==='new-board','Escape restores creation focus');`)
 					}
 					if path == "/boards/"+initial.ID {
+						b.Run(`el('#rename-board').click();const box=el('#rename-dialog article').getBoundingClientRect();assert(box.left>=0&&box.right<=innerWidth,'rename fits');assert(document.activeElement.id==='rename-name','rename focuses name');`)
+						if width == 390 || width == 1440 {
+							screenshot(t, b, "rename-board", theme, width)
+						}
+						b.Escape()
+						b.Run(`await wait(()=>!el('#rename-dialog').open);assert(document.activeElement.id==='rename-board','rename cancel focus');`)
+						b.Run(`el('[data-edit]').click();const box=el('#card-dialog article').getBoundingClientRect();assert(box.left>=0&&box.right<=innerWidth,'editor fits');assert(!!el('#delete-card'),'delete in editor');`)
+						if width == 390 || width == 1440 {
+							screenshot(t, b, "edit-card", theme, width)
+						}
+						b.Escape()
+						b.Run(`await wait(()=>!el('#card-dialog').open);`)
 						b.Run(`assert(el('.ticket-summary strong').textContent==='The details','board Markdown');assert(document.querySelectorAll('.ticket-summary li').length===6,'Markdown lists');el('.ticket-summary strong').click();assert(el('#card-dialog').open,'card body opens editor');el('#card-description').value='<script>alert(1)</script>\n\n![No remote images](https://external.invalid/image.png)\n\n[Unsafe](javascript:alert(1))';el('#card-description').dispatchEvent(new Event('input',{bubbles:true}));assert(!document.querySelector('#card-description-preview img,#card-description-preview script,#card-description-preview a[href^="javascript:"]'),'safe local Markdown');el('#card-dialog [data-close]').click();await frame();el('.ticket-summary a').click();assert(!el('#card-dialog').open,'Markdown links remain independent');el('[data-color]').click();assert(document.querySelectorAll('[data-swatch]').length===12,'twelve colors');const picker=el('#color-picker'),box=picker.getBoundingClientRect();assert(getComputedStyle(picker).gridTemplateColumns.split(' ').length===4,'four swatch columns');assert(box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight,'picker fits viewport');assert(!el('#card-dialog').open,'color control independent');el('[data-swatch="Gold"]').focus();`)
 						if width == 390 || width == 1440 {
 							screenshot(t, b, "colors", theme, width)
@@ -123,6 +135,31 @@ func TestBrowserPlanner(t *testing.T) {
 				t.Fatal(e)
 			}
 			b.Run(`el('#quick-form').requestSubmit();await wait(()=>el('#quick-feedback').textContent.includes('saved board changed'));assert(el('#quick-title').value==='Conflict draft','conflict retains draft');el('#reload-current').click();await wait(()=>el('#reload-current').hidden);assert(el('#quick-title').value==='Conflict draft','reload retains draft');assert(el('#quick-card').closest('.column').querySelector('h2').textContent==='Doing','draft follows stable column ID');el('#quick-form').requestSubmit();await wait(()=>document.querySelectorAll('.ticket').length===2);el('.sidebar a[href="/boards"]').click();await wait(()=>!!document.querySelector('#boards-list'));assert(el('.topbar')===shell,'navigation keeps header');el('.sidebar a[href="/types"]').click();await wait(()=>!!document.querySelector('#type-form'));el('#type-name').value='Unsaved';el('#type-name').dispatchEvent(new Event('input',{bubbles:true}));el('.sidebar a[href="/boards"]').click();await frame();assert(!!document.querySelector('#type-form'),'guard retained draft');assert(el('#type-name').value==='Unsaved','guard preserved input');el('#reset-type').click();el('.sidebar a[href="/boards"]').click();await wait(()=>!!document.querySelector('#boards-list'));el('.board-tile h2 a').click();await wait(()=>!!document.querySelector('#board-heading'));history.back();await wait(()=>!!document.querySelector('#boards-list'));history.forward();await wait(()=>!!document.querySelector('#board-heading'));assert(document.querySelectorAll('.column').length===4,'history restores live hooks');assert(cspErrors.length===0,'final CSP');`)
+			b.Run(`el('#rename-board').click();el('#rename-name').value='Editorial renamed';el('#rename-name').dispatchEvent(new Event('input',{bubbles:true}));`)
+			fail.Store(true)
+			b.Run(`el('#rename-form').requestSubmit();await wait(()=>el('#rename-form .form-feedback').textContent.includes('draft is kept'));assert(el('#rename-name').value==='Editorial renamed','rename failure keeps draft');`)
+			fail.Store(false)
+			current, e = s.Board(t.Context(), owner, currentURL)
+			if e != nil {
+				t.Fatal(e)
+			}
+			_, e = s.Change(t.Context(), owner, current.ID, store.Change{Kind: "rename_board", Revision: current.Revision, Name: "Renamed elsewhere"})
+			if e != nil {
+				t.Fatal(e)
+			}
+			b.Run(`el('#rename-form').requestSubmit();await wait(()=>!el('#rename-form [data-reload-board]').hidden);el('#rename-form [data-reload-board]').click();await wait(()=>el('#reload-current').hidden);assert(el('#rename-name').value==='Editorial renamed','rename reload keeps draft');el('#rename-form').requestSubmit();await wait(()=>!el('#rename-dialog').open);assert(el('#board-heading').textContent==='Editorial renamed','heading renamed');assert(el('.board-links [aria-current]').textContent==='Editorial renamed','sidebar renamed');assert(document.title.startsWith('Editorial renamed'),'title renamed');el('[data-add="0"]').click();el('#quick-title').value='Delete this task';el('#quick-form').requestSubmit();await wait(()=>document.querySelectorAll('.ticket').length===3);el('.ticket:last-child [data-edit]').click();window.confirm=()=>false;el('#delete-card').click();await frame();assert(document.querySelectorAll('.ticket').length===3,'cancel retains card');window.confirm=()=>true;`)
+			fail.Store(true)
+			b.Run(`el('#card-title').value='Keep draft';el('#card-title').dispatchEvent(new Event('input',{bubbles:true}));el('#delete-card').click();await wait(()=>el('#card-feedback').textContent.includes('draft is kept'));assert(el('#card-dialog').open&&el('#card-title').value==='Keep draft','delete failure keeps editor draft');`)
+			fail.Store(false)
+			current, e = s.Board(t.Context(), owner, currentURL)
+			if e != nil {
+				t.Fatal(e)
+			}
+			_, e = s.Change(t.Context(), owner, current.ID, store.Change{Kind: "rename_board", Revision: current.Revision, Name: current.Name})
+			if e != nil {
+				t.Fatal(e)
+			}
+			b.Run(`el('#delete-card').click();await wait(()=>!el('#card-form [data-reload-board]').hidden);el('#card-form [data-reload-board]').click();await wait(()=>el('#reload-current').hidden);assert(el('#card-title').value==='Keep draft','delete reload keeps draft');el('#delete-card').click();await wait(()=>!el('#card-dialog').open);assert(document.querySelectorAll('.ticket').length===2,'card removed');assert(document.activeElement.id==='new-card','delete returns focus');window.confirm=()=>false;`)
 			b.Run(`window.shell=el('.topbar');el('.sidebar a[href="/boards"]').click();await wait(()=>!!document.querySelector('#boards-list'));`)
 			var tile struct{ X, Y float64 }
 			json.Unmarshal(b.Eval(`(()=>{const box=document.querySelector('.board-tile').getBoundingClientRect();return {X:box.right-12,Y:box.bottom-12}})()`), &tile)
@@ -130,7 +167,7 @@ func TestBrowserPlanner(t *testing.T) {
 			b.Run(`assert(getComputedStyle(el('.board-tile')).outlineColor==='rgb(196, 155, 68)','gold tile hover outline');`)
 			b.Call("Input.dispatchMouseEvent", map[string]any{"type": "mousePressed", "x": tile.X, "y": tile.Y, "button": "left", "buttons": 1, "clickCount": 1})
 			b.Call("Input.dispatchMouseEvent", map[string]any{"type": "mouseReleased", "x": tile.X, "y": tile.Y, "button": "left", "buttons": 0, "clickCount": 1})
-			b.Run(`await wait(()=>!!document.querySelector('#board-heading'));assert(el('#board-heading').textContent==='Editorial','whole tile opens board');el('[data-edit]').focus();assert(getComputedStyle(el('.ticket')).outlineColor==='rgb(196, 155, 68)','gold card focus outline');el('#delete-board').click();assert(el('#delete-dialog').open,'delete confirmation');el('#delete-dialog [data-close]').click();await frame();assert(document.activeElement.id==='delete-board','cancel restores focus');el('#delete-board').click();`)
+			b.Run(`await wait(()=>!!document.querySelector('#board-heading'));assert(el('#board-heading').textContent==='Editorial renamed','whole tile opens board');el('[data-edit]').focus();assert(getComputedStyle(el('.ticket')).outlineColor==='rgb(196, 155, 68)','gold card focus outline');el('#delete-board').click();assert(el('#delete-dialog').open,'delete confirmation');el('#delete-dialog [data-close]').click();await frame();assert(document.activeElement.id==='delete-board','cancel restores focus');el('#delete-board').click();`)
 			fail.Store(true)
 			b.Run(`el('#confirm-delete').click();await wait(()=>el('#delete-feedback').textContent.includes('draft is kept'));assert(el('#delete-dialog').open,'failed deletion stays open');assert(document.querySelectorAll('.ticket').length===2,'failed deletion preserves board');`)
 			fail.Store(false)

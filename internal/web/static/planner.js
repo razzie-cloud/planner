@@ -64,7 +64,11 @@
       board = current; state.board = board;
       if (columnID) composer = board.column_ids.indexOf(columnID);
       picked = null;
-      if (editingCard) editingCard = board.cards.find(c => c.id === editingCard.id);
+      if (editingCard) {
+        editingCard = board.cards.find(c => c.id === editingCard.id);
+        $("#save-card").disabled = $("#delete-card").disabled = !editingCard;
+        if (!editingCard) $("#card-feedback").textContent = "This card was deleted. Your draft is kept for copying.";
+      }
       if ($("#color-picker")?.matches(":popover-open")) $("#color-picker").hidePopover();
       renderBoard(); $("#reload-current").hidden = true;
       notice("Board reloaded. Your draft is kept; review the board and retry your change.");
@@ -103,6 +107,8 @@
       return;
     }
     $("#board-heading").textContent = board.name;
+    const boardLink = $(`.board-links a[href="/boards/${board.id}"]`);
+    if (boardLink) boardLink.textContent = board.name;
     $("#board-kind").textContent = board.type;
     document.title = board.name + " · Planner · Razzie Cloud";
     $("#board-total").textContent = board.cards.length + (board.cards.length === 1 ? " card" : " cards");
@@ -171,6 +177,8 @@
   function openCard(id, trigger) {
     editingCard = id ? board.cards.find(c => c.id === id) : null;
     $("#card-form").reset();
+    $("#save-card").disabled = $("#delete-card").disabled = false;
+    $("[data-reload-board]", $("#card-form")).hidden = true;
     $("#card-dialog-title").textContent = "Edit card";
     $("#save-card").textContent = "Save changes";
     $("#card-context").textContent = board.name;
@@ -293,7 +301,33 @@
       return;
     }
     if (button.hasAttribute("data-close")) button.closest("dialog").close();
-    if (button.id === "reload-current") await reloadBoard();
+    if (button.id === "reload-current" || button.hasAttribute("data-reload-board")) {
+      await reloadBoard();
+      if ($("#reload-current").hidden) $$("[data-reload-board]").forEach(el => { el.hidden = true; });
+    }
+    if (button.id === "rename-board") {
+      $("#rename-form").reset();
+      $("#rename-name").value = board.name;
+      $("[data-reload-board]", $("#rename-form")).hidden = true;
+      openDialog("#rename-dialog", button);
+      $("#rename-name").focus();
+    }
+    if (button.id === "delete-card") {
+      if (busy || !editingCard || !window.confirm(`Permanently delete “${editingCard.title}”?`)) return;
+      button.disabled = true;
+      try {
+        board = await mutate("/api/boards/" + board.id, {kind:"delete_card", revision:board.revision, id:editingCard.id});
+        state.board = board;
+        picked = null;
+        renderBoard();
+        $("#card-dialog").close();
+        $("#new-card").focus();
+        notice("Card deleted.");
+      } catch (error) {
+        $("#card-feedback").textContent = error.message;
+        $("[data-reload-board]", $("#card-form")).hidden = $("#reload-current").hidden;
+      } finally { button.disabled = false; }
+    }
     if (button.hasAttribute("data-close-board")) $("#board-create").close();
     if (button.id === "delete-board") {
       $("#delete-summary").textContent = `Delete “${board.name}” and its ${board.cards.length} ${board.cards.length === 1 ? "card" : "cards"}?`;
@@ -412,6 +446,13 @@
     const submit = $('[type="submit"]', form); submit.disabled = true;
     const requestID = form.dataset.requestID || nextID(); form.dataset.requestID = requestID;
     try {
+      if (form.id === "rename-form") {
+        board = await mutate("/api/boards/" + board.id, {kind:"rename_board", revision:board.revision, name:$("#rename-name").value.trim()});
+        state.board = board;
+        renderBoard();
+        $("#rename-dialog").close();
+        notice("Board renamed.");
+      }
       if (form.id === "board-form") {
         const result = await mutate("/api/boards", {id:requestID, name:$("#board-name").value.trim(), type_id:$("#board-type").value});
         dirtyForms.delete(form.id); $("#board-create").close(); navigate(result.url);
@@ -424,6 +465,7 @@
       }
       if (form.id === "card-form" || form.id === "quick-form") {
         const editing = form.id === "card-form";
+        if (editing && !editingCard) throw new Error("This card was deleted. Your draft is kept for copying.");
         const id = editing ? editingCard.id : requestID;
         const payload = {kind:editing ? "edit_card" : "create_card", revision:board.revision, id,
           title:$(editing ? "#card-title" : "#quick-title").value.trim(), description:$(editing ? "#card-description" : "#quick-description").value,
@@ -434,7 +476,11 @@
         else { document.body.append($("#quick-card")); $("#quick-card").hidden = true; composer = null; renderBoard(); }
         $(`[data-edit="${id}"]`).focus({preventScroll:true}); notice(editing ? "Card saved." : "Card added.");
       }
-    } catch (error) { feedback.textContent = error.message; }
+    } catch (error) {
+      feedback.textContent = error.message;
+      const reload = $("[data-reload-board]", form);
+      if (reload) reload.hidden = $("#reload-current").hidden;
+    }
     finally { if (submit.isConnected) submit.disabled = false; }
   });
   document.addEventListener("dragstart", event => {

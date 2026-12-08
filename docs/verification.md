@@ -101,3 +101,20 @@ No release tag, push, GHCR publication or deployment ran. The Planner and infra
 component commits are local. Publish them before publishing parent pins, then
 publish/select `PLANNER_IMAGE_TAG` before deploying. Local use also needs
 `make local-auth` to generate the newly added `planner.token` before Compose starts.
+
+## Board renaming and task deletion — 8 December 2026
+
+- Build, vet, full tests and race tests passed: 114 checks across twelve packages,
+  using disposable loopback PostgreSQL and Brave/Chromium.
+- Rename board uses a focused dialog and updates the heading, sidebar and browser
+  title. Delete card lives in the task editor and asks for permanent-deletion
+  confirmation. Both reuse owner-scoped row locking and revision checks without
+  migrations or dependencies.
+- Coverage checks trimmed/invalid names, deleting missing and last cards, retained
+  order, unsigned/wrong-origin requests, owner isolation, stale revisions and
+  durable results. Browser checks cover cancellation, failed saves/deletions,
+  explicit conflict reloads, preserved drafts, deliberate retry and focus return.
+- Both themes passed at 320/390/768/1440 pixels under production CSP. Board and
+  color-picker screenshots were refreshed, with new rename/editor previews;
+  representative desktop/mobile views were visually inspected.
+- No live Gateway, production data, deployment or other browser engines were used.

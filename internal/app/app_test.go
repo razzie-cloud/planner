@@ -380,3 +380,62 @@ func TestSidebarBoards(t *testing.T) {
 		}
 	}
 }
+
+func TestRenameAndDeleteCardAPI(t *testing.T) {
+	s := testStorage(t)
+	owner, other := uuid.New(), uuid.New()
+	signer := newTestSigner(t, testOrigin)
+	handler, err := New(config.Config{Origin: testOrigin}, s, signer.verifier, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.CreateBoard(t.Context(), owner, uuid.NewString(), "Before", "simple")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cardID := uuid.NewString()
+	b, err = s.Change(t.Context(), owner, b.ID, store.Change{Kind: "create_card", Revision: b.Revision, ID: cardID, Title: "Task", Color: "Slate", ColumnID: b.ColumnIDs[0]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, body string
+		who        uuid.UUID
+		origin     string
+		signed     bool
+		want       int
+	}{
+		{"unsigned", `{"kind":"rename_board","revision":2,"name":"After"}`, owner, testOrigin, false, 401},
+		{"origin", `{"kind":"delete_card","revision":2,"id":"` + cardID + `"}`, owner, "https://other.example", true, 403},
+		{"other rename", `{"kind":"rename_board","revision":2,"name":"After"}`, other, testOrigin, true, 404},
+		{"other delete", `{"kind":"delete_card","revision":2,"id":"` + cardID + `"}`, other, testOrigin, true, 404},
+		{"blank", `{"kind":"rename_board","revision":2,"name":" "}`, owner, testOrigin, true, 422},
+		{"stale rename", `{"kind":"rename_board","revision":1,"name":"After"}`, owner, testOrigin, true, 409},
+		{"rename", `{"kind":"rename_board","revision":2,"name":" After "}`, owner, testOrigin, true, 200},
+		{"stale delete", `{"kind":"delete_card","revision":2,"id":"` + cardID + `"}`, owner, testOrigin, true, 409},
+		{"missing", `{"kind":"delete_card","revision":3,"id":"` + uuid.NewString() + `"}`, owner, testOrigin, true, 404},
+		{"delete", `{"kind":"delete_card","revision":3,"id":"` + cardID + `"}`, owner, testOrigin, true, 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest("POST", testOrigin+"/api/boards/"+b.ID, strings.NewReader(tc.body))
+			r.Header.Set("Origin", tc.origin)
+			r.Header.Set("Content-Type", "application/json")
+			if tc.signed {
+				signer.sign(r, testOrigin, tc.who)
+			}
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, r)
+			if w.Code != tc.want {
+				t.Fatalf("%d: %s", w.Code, w.Body.String())
+			}
+		})
+	}
+	loaded, err := s.Board(t.Context(), owner, b.ID)
+	if err != nil || loaded.Name != "After" || loaded.Revision != 4 || len(loaded.Cards) != 0 {
+		t.Fatal(loaded, err)
+	}
+	links, err := s.BoardLinks(t.Context(), owner)
+	if err != nil || len(links) != 1 || links[0].Name != "After" {
+		t.Fatal(links, err)
+	}
+}

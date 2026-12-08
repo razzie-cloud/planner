@@ -1,7 +1,9 @@
 package store
 
 import (
+	"database/sql"
 	"github.com/google/uuid"
+	"strings"
 	"testing"
 )
 
@@ -57,5 +59,32 @@ func TestAllCardColors(t *testing.T) {
 		if board.Cards[0].Color != color {
 			t.Fatalf("color %s not applied", color)
 		}
+	}
+}
+
+func TestRenameAndDeleteCard(t *testing.T) {
+	one, two, three := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	b := Board{Name: "Before", Cards: []Card{{ID: one}, {ID: two}, {ID: three}}}
+	for _, name := range []string{" ", strings.Repeat("x", 101), "bad\x00name"} {
+		if err := apply(&b, Change{Kind: "rename_board", Name: name}); err != ErrInvalid || b.Name != "Before" {
+			t.Fatalf("invalid rename: %q, %v", name, err)
+		}
+	}
+	if err := apply(&b, Change{Kind: "rename_board", Name: "  New board  "}); err != nil || b.Name != "New board" {
+		t.Fatal(b, err)
+	}
+	if err := apply(&b, Change{Kind: "delete_card", ID: two}); err != nil || len(b.Cards) != 2 || b.Cards[0].ID != one || b.Cards[1].ID != three {
+		t.Fatal(b, err)
+	}
+	if err := apply(&b, Change{Kind: "delete_card", ID: two}); err != sql.ErrNoRows {
+		t.Fatal(err)
+	}
+	for _, id := range []string{one, three} {
+		if err := apply(&b, Change{Kind: "delete_card", ID: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(b.Cards) != 0 {
+		t.Fatal(b.Cards)
 	}
 }

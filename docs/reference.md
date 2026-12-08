@@ -47,8 +47,10 @@ finite without additional operator settings.
 | GET/HEAD | `/static/*` | Public embedded bundles, after host validation |
 | GET/HEAD | `/healthz`, `/readyz` | Private liveness/cached PostgreSQL readiness |
 
-Mutation JSON uses a `kind` of `create_card`, `edit_card`, `color`, `move_card` or
-`move_column`, plus `revision`. Cards use `id`; destinations use `column_id` and
+Mutation JSON uses a `kind` of `create_card`, `edit_card`, `color`, `move_card`,
+`move_column`, `rename_board` or `delete_card`, plus `revision`. Renaming uses
+`name` (trimmed, 1–100 characters); deleting a card uses its `id`.
+Cards use `id`; destinations use `column_id` and
 an optional `before` card/column UUID (empty means end). Only the fields required
 by that operation are used; full client board documents are never accepted.
 POST requires one exact configured `Origin`, JSON content type, bounded bodies
@@ -68,7 +70,10 @@ Overview columns count cards inside their color circles. Board creation uses a
 centered native dialog, including when started from a type. Deletion confirms
 permanent removal of the board and all cards, then checks the owner and revision
 under the same row lock as edits. Stale deletion requires explicit reload and
-confirmation again. Themes follow browser preference.
+confirmation again. The board heading offers Rename board; the card editor offers Delete card with
+permanent-deletion confirmation. Both check the current board revision. Failed
+changes keep drafts; dialog reload controls fetch current state for explicit retry.
+Renaming updates the heading, sidebar and browser title together. Themes follow browser preference.
 No CDN, frontend build or inline script/style is needed.
 
 ## Configuration
