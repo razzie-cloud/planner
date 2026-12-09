@@ -359,9 +359,23 @@ func TestSidebarBoards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := s.Change(t.Context(), owner, boards[0].ID, store.Change{Kind: "rename_board", Revision: boards[0].Revision, Name: boards[0].Name}); err != nil {
+		t.Fatal(err)
+	}
+	firstPage, more, err := s.Boards(t.Context(), owner, 0)
+	if err != nil || !more || len(firstPage) != store.PageSize || firstPage[0].ID != boards[0].ID {
+		t.Fatal("activity must move an old board onto the first page", firstPage, more, err)
+	}
+	secondPage, more, err := s.Boards(t.Context(), owner, 1)
+	if err != nil || more || len(secondPage) != 1 || secondPage[0].ID != boards[1].ID {
+		t.Fatal("activity pagination lost or duplicated a board", secondPage, more, err)
+	}
 	for _, path := range []string{"/boards", "/boards?page=1", "/types", "/boards/" + boards[0].ID} {
 		for _, fragment := range []bool{false, true} {
 			sidebar := getSidebar(path, fragment)
+			if strings.Index(sidebar, boards[0].ID) > strings.Index(sidebar, boards[len(boards)-1].ID) {
+				t.Fatal("sidebar must put the most recently changed board first")
+			}
 			if strings.Contains(sidebar, other.ID) || strings.Contains(sidebar, other.Name) {
 				t.Fatal("sidebar exposes another owner's board")
 			}
@@ -378,6 +392,81 @@ func TestSidebarBoards(t *testing.T) {
 				t.Fatal("selected board is not marked current")
 			}
 		}
+	}
+}
+
+func TestBoardsByLastActivity(t *testing.T) {
+	s := testStorage(t)
+	ctx := t.Context()
+	owner := uuid.New()
+	older, err := s.CreateBoard(ctx, owner, uuid.NewString(), "Older", "simple")
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer, err := s.CreateBoard(ctx, owner, uuid.NewString(), "Newer", "simple")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateBoard(ctx, uuid.New(), uuid.NewString(), "Other owner", "simple"); err != nil {
+		t.Fatal(err)
+	}
+	checkOrder := func(first, second string) {
+		t.Helper()
+		boards, more, err := s.Boards(ctx, owner, 0)
+		if err != nil || more || len(boards) != 2 || boards[0].ID != first || boards[1].ID != second {
+			t.Fatal("unexpected overview order", boards, more, err)
+		}
+		links, err := s.BoardLinks(ctx, owner)
+		if err != nil || len(links) != 2 || links[0].ID != first || links[1].ID != second {
+			t.Fatal("unexpected sidebar order", links, err)
+		}
+	}
+	checkOrder(newer.ID, older.ID)
+	cardID := uuid.NewString()
+	createCard := store.Change{Kind: "create_card", ID: cardID, Title: "Task", Color: "Slate", ColumnID: older.ColumnIDs[0]}
+	for _, change := range []store.Change{
+		createCard,
+		{Kind: "edit_card", ID: cardID, Title: "Edited task", Color: "Slate"},
+		{Kind: "color", ID: cardID, Color: "Gold"},
+		{Kind: "move_card", ID: cardID, ColumnID: older.ColumnIDs[1]},
+		{Kind: "move_column", ColumnID: older.ColumnIDs[0]},
+		{Kind: "rename_board", Name: "Renamed"},
+		{Kind: "delete_card", ID: cardID},
+	} {
+		t.Run(change.Kind, func(t *testing.T) {
+			newer, err = s.Change(ctx, owner, newer.ID, store.Change{Kind: "rename_board", Revision: newer.Revision, Name: newer.Name})
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkOrder(newer.ID, older.ID)
+			if change.Kind == "edit_card" {
+				retry := createCard
+				retry.Revision = 1
+				if _, err := s.Change(ctx, owner, older.ID, retry); err != nil {
+					t.Fatal(err)
+				}
+				checkOrder(newer.ID, older.ID)
+			}
+			change.Revision = older.Revision
+			older, err = s.Change(ctx, owner, older.ID, change)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkOrder(older.ID, newer.ID)
+			if _, err := s.Board(ctx, owner, newer.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.CreateBoard(ctx, owner, newer.ID, newer.Name, "simple"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.Change(ctx, owner, newer.ID, store.Change{Kind: "rename_board", Revision: newer.Revision - 1, Name: "Stale"}); err != store.ErrConflict {
+				t.Fatal(err)
+			}
+			if _, err := s.Change(ctx, owner, newer.ID, store.Change{Kind: "rename_board", Revision: newer.Revision, Name: " "}); err != store.ErrInvalid {
+				t.Fatal(err)
+			}
+			checkOrder(older.ID, newer.ID)
+		})
 	}
 }
 

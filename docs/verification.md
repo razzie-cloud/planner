@@ -118,3 +118,19 @@ publish/select `PLANNER_IMAGE_TAG` before deploying. Local use also needs
   color-picker screenshots were refreshed, with new rename/editor previews;
   representative desktop/mobile views were visually inspected.
 - No live Gateway, production data, deployment or other browser engines were used.
+
+## Board activity ordering — 9 December 2026
+
+- Build, vet, full tests and race tests passed: 122 checks across twelve packages,
+  using disposable loopback PostgreSQL and Brave/Chromium.
+- Overview pagination and sidebar use newest saved activity first. Coverage checks
+  every board/card change, owner isolation, viewing, failed/stale changes and
+  idempotent board/card creation retries. Browser checks confirm immediate sidebar
+  reordering after a successful save and unchanged order after navigation/failure.
+- The append-only migration preserves existing creation timestamps as initial
+  activity, initializes activity on new boards and indexes owner/activity/id.
+  An isolated migration fixture checked historical backfill and timestamp ties.
+- Existing browser layouts passed both themes at 320/390/768/1440 pixels under
+  production CSP; representative desktop/mobile screenshots were visually checked.
+  No markup or styling changed, so existing preview files are retained.
+- No live Gateway, production data, deployment or other browser engines were used.

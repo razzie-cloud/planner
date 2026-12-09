@@ -47,6 +47,10 @@
         if (response.status === 409 && board) $("#reload-current").hidden = false;
         throw new Error(value.error || "Planner could not save this change. Your draft is kept; try again.");
       }
+      if (board && value.id === board.id && value.revision > board.revision) {
+        const link = $(`.board-links a[href="/boards/${board.id}"]`);
+        if (link) link.parentElement.parentElement.prepend(link.parentElement);
+      }
       return value;
     } catch (error) {
       if (error instanceof TypeError) throw new Error("Planner could not be reached. Your draft is kept; try again.");

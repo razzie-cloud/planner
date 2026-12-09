@@ -10,7 +10,11 @@ and mutation includes that UUID, including for administrators.
 PostgreSQL is authoritative. `board_types` stores immutable custom templates;
 Simple, Kanban and Weekly plan are built-in starting points. `boards` stores each
 board as a JSONB document, with a separate durable revision and owner/id key.
-A board copies the selected type and column names at creation. Columns have stable
+A board copies the selected type and column names at creation. The overview and
+sidebar list boards by last saved activity, newest first. Creation and successful
+board/card changes count as activity; viewing a board, failed changes and
+idempotent creation retries do not. Existing boards start with their creation
+time because earlier activity was not recorded. Columns have stable
 UUIDs; a card's position within its column is determined by the document's order.
 
 Mutations lock one owner-scoped board row, check the submitted revision, apply the
