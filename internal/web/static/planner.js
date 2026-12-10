@@ -25,6 +25,7 @@
     screen = state.screen;
     editingCard = null; picked = null; composer = null; pendingDrag = null; pendingColor = null;
     dirtyForms.clear();
+    colorSource = null; dragging = null; beforeDrop = null;
     document.title = (board?.name || (screen === "types" ? t("Board types") : t("Your boards"))) + " · " + t("Planner") + " · Razzie Cloud";
     if (screen === "types") resetType();
     render();
@@ -126,7 +127,7 @@
     document.title = board.name + " · " + t("Planner") + " · Razzie Cloud";
     $("#board-total").textContent = count(board.cards.length, "{count} card", "{count} cards");
     const placeColumn = i => picked?.kind === "column" ? `<button type="button" class="place-column" data-place-column="${i}" aria-label="${i < board.columns.length ? h("Place column before {name}", {name:columnName(board,i)}) : h("Place column at the end")}">${h("Place here")}</button>` : "";
-    if (composer !== null) document.body.append($("#quick-card"));
+    if (composer !== null) $("#planner-app").append($("#quick-card"));
     $("#board").innerHTML = board.columns.map((_, i) => {
       const name = columnName(board, i);
       const cards = board.cards.filter(c => c.column === i);
@@ -225,7 +226,7 @@
   }
   function closeComposer() {
     const column = composer;
-    document.body.append($("#quick-card"));
+    $("#planner-app").append($("#quick-card"));
     $("#quick-card").hidden = true;
     composer = null;
     dirtyForms.delete("quick-form");
@@ -260,7 +261,7 @@
     const same = colorSource === button && picker.matches(":popover-open");
     if (picker.matches(":popover-open")) picker.hidePopover();
     if (same) return;
-    (button.closest("dialog") || document.body).append(picker);
+    (button.closest("dialog") || $("#planner-app")).append(picker);
     colorSource = button;
     const current = button.dataset.color === "editor" ? $("#card-form").dataset.color : board.cards.find(c => c.id === button.dataset.color).color;
     picker.innerHTML = colors.map(color => `<button type="button" class="color-swatch tone-${color.toLowerCase()}" data-swatch="${color}" title="${h(color)}" aria-label="${h(color)}" aria-pressed="${color === current}"><span class="color-dot" aria-hidden="true"></span></button>`).join("");
@@ -334,6 +335,7 @@
         state.board = board;
         picked = null;
         renderBoard();
+        dirtyForms.delete("card-form");
         $("#card-dialog").close();
         $("#new-card").focus();
         notice(t("Card deleted."));
@@ -487,7 +489,7 @@
         const composerID = composer !== null ? board.column_ids[composer] : null;
         board = await mutate("/api/boards/" + board.id, payload); state.board = board; dirtyForms.delete(form.id);
         if (editing) { if (composerID) composer = board.column_ids.indexOf(composerID); renderBoard(); $("#card-dialog").close(); }
-        else { document.body.append($("#quick-card")); $("#quick-card").hidden = true; composer = null; renderBoard(); }
+        else { $("#planner-app").append($("#quick-card")); $("#quick-card").hidden = true; composer = null; renderBoard(); }
         $(`[data-edit="${id}"]`).focus({preventScroll:true}); notice(editing ? t("Card saved.") : t("Card added."));
       }
     } catch (error) {

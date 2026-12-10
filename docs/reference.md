@@ -77,7 +77,10 @@ under the same row lock as edits. Stale deletion requires explicit reload and
 confirmation again. The board heading offers Rename board; the card editor offers Delete card with
 permanent-deletion confirmation. Both check the current board revision. Failed
 changes keep drafts; dialog reload controls fetch current state for explicit retry.
-Renaming updates the heading, sidebar and browser title together. Themes follow browser preference.
+Renaming updates the heading, sidebar and browser title together.
+The inline composer and color picker stay inside the app region so navigation
+removes them, including after saving, canceling or moving columns.
+Themes follow browser preference.
 No CDN, frontend build or inline script/style is needed.
 
 ## Localization
