@@ -78,6 +78,11 @@ confirmation again. The board heading offers Rename board; the card editor offer
 permanent-deletion confirmation. Both check the current board revision. Failed
 changes keep drafts; dialog reload controls fetch current state for explicit retry.
 Renaming updates the heading, sidebar and browser title together.
+The board actions are New card, Filter, Rename board and Delete board. Filter uses
+the existing twelve-color picker with an All colors reset; its button shows the
+active color circle. Column and board counts reflect the visible cards. Filtering
+keeps manual order, movement and composer drafts; the selection resets when leaving
+the board. New cards retain the default Slate color and may be hidden by a filter.
 The inline composer and color picker stay inside the app region so navigation
 removes them, including after saving, canceling or moving columns.
 Themes follow browser preference.

@@ -1,0 +1,95 @@
+package app
+
+import (
+	"encoding/json"
+	"net/http/httptest"
+	"os"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/razzie-cloud/planner/internal/config"
+	"github.com/razzie-cloud/planner/internal/store"
+	"github.com/razzie-cloud/planner/tests/browser"
+)
+
+func TestBrowserBoardControls(t *testing.T) {
+	if os.Getenv("CHROMIUM_EXECUTABLE_PATH") == "" {
+		t.Skip("set CHROMIUM_EXECUTABLE_PATH")
+	}
+	for _, language := range []string{"en", "hu"} {
+		t.Run(language, func(t *testing.T) {
+			s := testStorage(t)
+			owner := uuid.New()
+			boards := make([]store.Board, 4)
+			for i := range boards {
+				var err error
+				boards[i], err = s.CreateBoard(t.Context(), owner, uuid.NewString(), "Board <"+strconv.Itoa(i)+">", "simple")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if i == 0 {
+					for _, color := range []string{"Gold", "Teal"} {
+						boards[i], err = s.Change(t.Context(), owner, boards[i].ID, store.Change{Kind: "create_card", Revision: boards[i].Revision, ID: uuid.NewString(), Title: color + " task", Color: color, ColumnID: boards[i].ColumnIDs[0]})
+						if err != nil {
+							t.Fatal(err)
+						}
+					}
+				}
+			}
+			signer := newTestSigner(t, testOrigin)
+			handler, err := New(config.Config{Origin: testOrigin}, s, signer.verifier, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var fail atomic.Bool
+			b := browser.Start(func(req browser.Request) browser.Response {
+				if !strings.HasPrefix(req.URL, testOrigin+"/") {
+					t.Errorf("unexpected external request %s", req.URL)
+					return browser.Response{Status: 403}
+				}
+				if fail.Load() && req.Method == "POST" {
+					return browser.Response{Status: 503, Type: "application/json", Body: []byte(`{"error":"Save unavailable"}`)}
+				}
+				r := httptest.NewRequest(req.Method, req.URL, strings.NewReader(req.PostData))
+				for k, v := range req.Headers {
+					r.Header.Set(k, v)
+				}
+				r.Header.Set("Accept-Language", language)
+				signer.sign(r, testOrigin, owner)
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, r)
+				headers := map[string]string{}
+				for k, v := range w.Header() {
+					if len(v) > 0 && k != "Content-Type" {
+						headers[k] = v[0]
+					}
+				}
+				return browser.Response{Status: w.Code, Type: w.Header().Get("Content-Type"), Body: w.Body.Bytes(), Headers: headers}
+			})
+			defer b.Close()
+			ids := []string{boards[0].ID, boards[1].ID, boards[2].ID, boards[3].ID}
+			raw, _ := json.Marshal(ids)
+			b.Call("Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": `window.ids=` + string(raw) + `;window.cspErrors=[];addEventListener('securitypolicyviolation',e=>cspErrors.push(e.violatedDirective));`})
+			for _, theme := range []string{"light", "dark"} {
+				b.Call("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{{"name": "prefers-color-scheme", "value": theme}}})
+				for _, width := range []int{320, 390, 768, 1440} {
+					b.Viewport(width, 1000)
+					b.Navigate(testOrigin + "/boards")
+					b.Run(`await wait(()=>document.body.dataset.ready==='true');window.shell=el('.topbar');el('.board-tile h2 a[href="/boards/'+ids[0]+'"]').click();await wait(()=>!!document.querySelector('#filter-board'));assert(el('.topbar')===shell,'board keeps shell');assert([...document.querySelectorAll('.page-heading button')].map(e=>e.id).join()==='new-card,filter-board,rename-board,delete-board','button order');const controls=[...document.querySelectorAll('.page-heading button')].map(e=>e.getBoundingClientRect());assert(Math.max(...controls.map(r=>r.height))-Math.min(...controls.map(r=>r.height))<2,'button heights');assert(controls.every(r=>r.left>=0&&r.right<=innerWidth),'controls fit');assert(!document.querySelector('#filter-board .color-dot'),'no inactive dot');el('#filter-board').click();assert(el('#color-picker').matches(':popover-open'),'filter opens');const box=el('#color-picker').getBoundingClientRect();assert(box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight,'filter fits');`)
+					saveLocaleScreenshot(t, b, "planner-filter-picker-"+language+"-"+theme+"-"+strconv.Itoa(width))
+					b.Run(`el('[data-swatch=Gold]').focus();`)
+					b.Call("Input.dispatchKeyEvent", map[string]any{"type": "keyDown", "key": "ArrowDown", "code": "ArrowDown", "windowsVirtualKeyCode": 40})
+					b.Run(`assert(document.activeElement.dataset.swatch==='Cyan','filter four-column keyboard movement');`)
+					b.Call("Input.dispatchKeyEvent", map[string]any{"type": "keyDown", "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27})
+					b.Run(`assert(!el('#color-picker').matches(':popover-open'),'Escape dismisses filter');assert(document.activeElement.id==='filter-board','Escape returns focus');el('#filter-board').click();el('[data-swatch=Gold]').click();assert(document.querySelectorAll('.ticket').length===1&&el('.ticket').classList.contains('tone-gold'),'color filter');assert(!!document.querySelector('#filter-board .color-dot.tone-gold'),'active dot');assert(el('#filter-board').getAttribute('aria-label').includes(document.documentElement.lang==='hu'?'Arany':'Gold'),'localized selection');assert([...document.querySelectorAll('.column-count')].map(e=>e.textContent).join()==='1,0,0','filtered column counts');assert(document.activeElement.id==='filter-board','filter returns focus');assert(document.documentElement.scrollWidth<=innerWidth,'board overflow');`)
+					saveLocaleScreenshot(t, b, "planner-filter-"+language+"-"+theme+"-"+strconv.Itoa(width))
+					b.Run(`el('#filter-board').click();assert(el('[data-swatch=Gold]').getAttribute('aria-pressed')==='true','selection retained');el('[data-swatch=Blue]').click();assert(document.querySelectorAll('.ticket').length===0,'no matching cards');assert(el('#board-total').textContent.includes('0')&&el('#board-total').textContent.includes('2'),'filtered total');el('#filter-board').click();el('.all-colors').click();assert(document.querySelectorAll('.ticket').length===2,'clear restores cards');assert(!document.querySelector('#filter-board .color-dot'),'cleared dot');el('#new-card').click();window.composer=el('#quick-card');el('#quick-title').value='Keep draft';el('#quick-title').dispatchEvent(new Event('input',{bubbles:true}));el('#filter-board').click();el('[data-swatch=Gold]').click();assert(el('#quick-card')===composer&&el('#quick-title').value==='Keep draft','filter preserves composer draft');assert(el('#quick-card').closest('#planner-app'),'composer owned by app');window.confirm=()=>false;el('.sidebar a[href="/types"]').click();await frame();assert(el('#quick-card')===composer&&el('#quick-title').value==='Keep draft','canceled navigation preserves form');window.confirm=()=>true;el('.sidebar a[href="/types"]').click();await wait(()=>!!document.querySelector('#type-form'));assert(!document.querySelector('#quick-card,#color-picker'),'navigation removes board controls');el('.board-links a[href="/boards/'+ids[0]+'"]').click();await wait(()=>!!document.querySelector('#new-card'));assert(document.querySelectorAll('#quick-card').length===1&&el('#quick-card').hidden,'one hidden composer after return');assert(document.querySelectorAll('#color-picker').length===1,'one picker after return');el('#new-card').click();assert(el('#quick-title').value==='','new form is empty');el('[data-cancel-quick]').click();assert(el('#quick-card').hidden&&el('#quick-card').closest('#planner-app'),'cancel parks form inside app');assert(cspErrors.length===0,'production CSP');`)
+				}
+			}
+			b.Run(`el('#filter-board').click();el('[data-swatch=Gold]').click();el('#new-card').click();el('#quick-title').value='Saved while filtering';el('#quick-form').requestSubmit();await wait(()=>el('#quick-card').hidden);assert(document.querySelectorAll('.ticket').length===1,'new slate card stays filtered');el('#filter-board').click();el('.all-colors').click();assert(document.querySelectorAll('.ticket').length===3,'hidden new card saved');assert(el('#quick-card').closest('#planner-app'),'saved form stays inside app');el('.sidebar a[href="/boards"]').click();await wait(()=>!!document.querySelector('#boards-list'));assert(!document.querySelector('#quick-card,#color-picker'),'saved controls removed on navigation');el('.board-tile h2 a').click();await wait(()=>!!document.querySelector('#new-card'));el('#new-card').click();el('#quick-title').value='Second card';el('#quick-form').requestSubmit();await wait(()=>el('#quick-card').hidden);assert(document.querySelectorAll('.ticket').length===4,'repeated creation works');assert(document.querySelectorAll('#quick-card').length===1,'no duplicate composers');assert(cspErrors.length===0,'final CSP');`)
+		})
+	}
+}

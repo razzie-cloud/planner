@@ -157,5 +157,10 @@
 "Tuesday":"Kedd",
 "Wednesday":"Szerda",
 "Thursday":"Csütörtök",
-"Friday":"Péntek"
+"Friday":"Péntek",
+"Filter":"Szűrés",
+"Filter by color":"Szűrés szín szerint",
+"Filter by color: {color}":"Szűrés szín szerint: {color}",
+"All colors":"Minden szín",
+"{visible} of {total} cards":"{visible} / {total} kártya"
 }
