@@ -84,21 +84,24 @@ func (a *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 	r = r.WithContext(ctx)
+	language := requestLanguage(r)
+	w.Header().Set("Content-Language", language.Tag())
+	w.Header().Set("Vary", "Accept-Language")
 	_, pattern := a.mux.Handler(r)
 	logging.SetRoute(ctx, pattern)
 	if a.verifier.Verify(r, false) != nil {
 		w.Header().Set("HX-Refresh", "true")
-		reply(w, 401, map[string]string{"error": "Your cloud session expired. Reload to sign in again."})
+		reply(w, 401, map[string]string{"error": language.T("Your cloud session expired. Reload to sign in again.")})
 		return
 	}
 	id, e := uuid.Parse(r.Header.Get("X-Auth-Request-User"))
 	if e != nil || id == uuid.Nil {
-		http.Error(w, "Verified identity required.", 403)
+		http.Error(w, language.T("Verified identity required."), 403)
 		return
 	}
 	if r.Method == http.MethodPost {
 		if len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != a.cfg.Origin {
-			reply(w, 403, map[string]string{"error": "Submit this change from Planner."})
+			reply(w, 403, map[string]string{"error": language.T("Submit this change from Planner.")})
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
@@ -133,7 +136,7 @@ func (a *Server) failure(w http.ResponseWriter, r *http.Request, err error) {
 	default:
 		logging.Fail(r.Context(), slog.LevelError, "planner_state", err)
 	}
-	reply(w, status, map[string]string{"error": message})
+	reply(w, status, map[string]string{"error": requestLanguage(r).T(message)})
 }
 func (a *Server) boardState(w http.ResponseWriter, r *http.Request) {
 	b, e := a.store.Board(r.Context(), user(r).ID, r.PathValue("id"))
@@ -214,7 +217,13 @@ type pageData struct {
 	More   bool          `json:"more"`
 	Page   int           `json:"page"`
 }
+
+func requestLanguage(r *http.Request) web.Language {
+	return web.SelectLanguage(strings.Join(r.Header.Values("Accept-Language"), ","))
+}
+
 type view struct {
+	web.Language
 	Screen, Title, State, Home, Account string
 	User                                identity
 	BoardLinks                          []store.BoardLink
@@ -262,9 +271,9 @@ func (a *Server) page(w http.ResponseWriter, r *http.Request) {
 		a.failure(w, r, e)
 		return
 	}
-	title := "Your boards"
+	title := requestLanguage(r).T("Your boards")
 	if d.Screen == "types" {
-		title = "Board types"
+		title = requestLanguage(r).T("Board types")
 	}
 	if d.Board != nil {
 		title = d.Board.Name
@@ -274,7 +283,7 @@ func (a *Server) page(w http.ResponseWriter, r *http.Request) {
 		a.failure(w, r, e)
 		return
 	}
-	v := view{Screen: d.Screen, Title: title, State: string(raw), Home: a.cfg.LandingOrigin,
+	v := view{Language: requestLanguage(r), Screen: d.Screen, Title: title, State: string(raw), Home: a.cfg.LandingOrigin,
 		Account: a.verifier.AccountURL(a.cfg.LandingOrigin), User: user(r), BoardLinks: links}
 	if d.Board != nil {
 		v.CurrentBoard = d.Board.ID
@@ -286,7 +295,7 @@ func (a *Server) page(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Vary", "HX-Request, HX-History-Restore-Request")
+	w.Header().Set("Vary", "Accept-Language, HX-Request, HX-History-Restore-Request")
 	if fragment {
 		w.Header().Set("HX-Push-Url", r.URL.RequestURI())
 	}

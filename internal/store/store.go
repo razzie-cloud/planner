@@ -35,13 +35,14 @@ type Card struct {
 	Column      int    `json:"column"`
 }
 type Board struct {
-	ID        string   `json:"id"`
-	Name      string   `json:"name"`
-	Type      string   `json:"type"`
-	Columns   []string `json:"columns"`
-	ColumnIDs []string `json:"column_ids"`
-	Cards     []Card   `json:"cards"`
-	Revision  int64    `json:"revision"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Type        string   `json:"type"`
+	BuiltinType string   `json:"builtin_type,omitempty"`
+	Columns     []string `json:"columns"`
+	ColumnIDs   []string `json:"column_ids"`
+	Cards       []Card   `json:"cards"`
+	Revision    int64    `json:"revision"`
 }
 type Store struct{ db *sql.DB }
 
@@ -157,6 +158,9 @@ func (s *Store) CreateBoard(ctx context.Context, owner uuid.UUID, id, name, type
 		return Board{}, ErrInvalid
 	}
 	b := Board{ID: id, Name: strings.TrimSpace(name), Type: selected.Name, Columns: append([]string(nil), selected.Columns...), Cards: []Card{}, Revision: 1}
+	if selected.Builtin {
+		b.BuiltinType = selected.ID
+	}
 	for range b.Columns {
 		b.ColumnIDs = append(b.ColumnIDs, uuid.NewString())
 	}

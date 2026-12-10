@@ -32,3 +32,12 @@ Independent Go module `github.com/razzie-cloud/planner`, registered as the paren
 - Parent orchestration stays in the parent; Swarm files stay in `infra`.
   Commit here before updating the parent pin; publish only on an explicit request.
   Do not push, release or deploy without authorization.
+
+## Localization
+
+Every UI change must include English source messages and Hungarian catalog entries,
+including accessible labels, configured cards, browser copy and errors. Keep machine
+identifiers and user content literal. Catalog files are BCP 47 tags; adding a catalog
+registers its language automatically. Keep all catalogs' source keys and placeholders
+in sync. Run the module tests (including translation coverage) and the parent's
+`make test-localization`; inspect both languages/themes at mobile/tablet/desktop.

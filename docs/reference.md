@@ -80,6 +80,21 @@ changes keep drafts; dialog reload controls fetch current state for explicit ret
 Renaming updates the heading, sidebar and browser title together. Themes follow browser preference.
 No CDN, frontend build or inline script/style is needed.
 
+## Localization
+
+The browser's `Accept-Language` selects the UI language, with English fallback.
+English source copy and Hungarian translations share `internal/web/locale/hu.json`
+across server templates, browser messages and API errors. BCP 47 catalog filenames
+register languages automatically. Responses preserve private caching and include
+`Content-Language` and `Vary: Accept-Language`; HTMX swaps refresh browser copy.
+
+Built-in type previews and newly copied built-in boards follow the UI language.
+New built-in boards persist a `builtin_type` provenance marker in their existing
+JSON document; no schema migration is required. Historical board labels and
+custom names/descriptions/columns remain saved user content. Color values, UUIDs
+and revisions retain their API spelling. Draft, reload and movement behavior is
+unchanged. Catalog tests and built-in-source coverage run in the ordinary suite.
+
 ## Configuration
 
 | Environment variable | Flag | Meaning |

@@ -134,3 +134,23 @@ publish/select `PLANNER_IMAGE_TAG` before deploying. Local use also needs
   production CSP; representative desktop/mobile screenshots were visually checked.
   No markup or styling changed, so existing preview files are retained.
 - No live Gateway, production data, deployment or other browser engines were used.
+
+## English and Hungarian UI — 10 December 2026
+
+- Added 159 shared server/browser messages covering navigation, dialogs, built-in
+  type previews, movement, colors, counts, validation and API failure paths.
+  User-authored and historical saved labels remain literal. New built-in board
+  copies preserve their template provenance without a database migration.
+- Build, vet, full race tests and the local production image build passed.
+  PostgreSQL fixtures used an isolated disposable loopback container.
+- The complete English browser workflow passed in both themes. Hungarian checks
+  passed boards/types/board views at 320/390/768/1440 pixels in both themes, with
+  production CSP, field-edge/button-height geometry and inspected screenshots.
+  They exercise creation, card save, color labels, keyboard movement, swaps and
+  canceled navigation preserving drafts. Browser copy uses the same catalog as
+  server templates and errors.
+- Ordinary Go tests cover third-language discovery, negotiation, catalog coverage,
+  built-in sources, custom-name preservation and translated page/error responses.
+  Parent localization checks cover placeholders and raw template copy.
+- Screenshots are temporary validation artifacts. No live Gateway, production
+  database, touch hardware, publication or deployment was used.
