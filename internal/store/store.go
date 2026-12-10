@@ -43,6 +43,7 @@ type Board struct {
 	ColumnIDs   []string `json:"column_ids"`
 	Cards       []Card   `json:"cards"`
 	Revision    int64    `json:"revision"`
+	Pinned      bool     `json:"pinned"`
 }
 type Store struct{ db *sql.DB }
 
@@ -198,7 +199,7 @@ func (s *Store) Boards(ctx context.Context, owner uuid.UUID, page int) ([]Board,
 	if page < 0 || page > 10000 {
 		return nil, false, ErrInvalid
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT jsonb_set(data,'{cards}',COALESCE((SELECT jsonb_agg(jsonb_build_object('column',c->'column','color',c->'color')) FROM jsonb_array_elements(data->'cards') c),'[]'::jsonb)),revision FROM boards WHERE owner=$1 ORDER BY updated_at DESC,id DESC LIMIT $2 OFFSET $3`, owner, PageSize+1, page*PageSize)
+	rows, err := s.db.QueryContext(ctx, `SELECT jsonb_set(data,'{cards}',COALESCE((SELECT jsonb_agg(jsonb_build_object('column',c->'column','color',c->'color')) FROM jsonb_array_elements(data->'cards') c),'[]'::jsonb)),revision FROM boards WHERE owner=$1 ORDER BY (data @> '{"pinned":true}') DESC,updated_at DESC,id DESC LIMIT $2 OFFSET $3`, owner, PageSize+1, page*PageSize)
 	if err != nil {
 		return nil, false, err
 	}
@@ -266,6 +267,7 @@ func (s *Store) DeleteBoard(ctx context.Context, owner uuid.UUID, id string, rev
 
 type Change struct {
 	Kind        string `json:"kind"`
+	Pinned      bool   `json:"pinned"`
 	Name        string `json:"name"`
 	Revision    int64  `json:"revision"`
 	ID          string `json:"id"`
@@ -294,6 +296,8 @@ func apply(b *Board, c Change) error {
 		}
 	}
 	switch c.Kind {
+	case "pin_board":
+		b.Pinned = c.Pinned
 	case "rename_board":
 		name := strings.TrimSpace(c.Name)
 		if !text(name, 100, true) {
@@ -456,7 +460,7 @@ func (s *Store) Change(ctx context.Context, owner uuid.UUID, id string, c Change
 	if len(raw) > 8<<20 {
 		return Board{}, ErrLimit
 	}
-	_, err = tx.ExecContext(ctx, "UPDATE boards SET data=$3,revision=$4,updated_at=clock_timestamp() WHERE owner=$1 AND id=$2", owner, id, raw, b.Revision)
+	_, err = tx.ExecContext(ctx, "UPDATE boards SET data=$3,revision=$4,updated_at=CASE WHEN $5 THEN updated_at ELSE clock_timestamp() END WHERE owner=$1 AND id=$2", owner, id, raw, b.Revision, c.Kind == "pin_board")
 	if err != nil {
 		return Board{}, err
 	}

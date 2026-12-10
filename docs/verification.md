@@ -154,3 +154,34 @@ publish/select `PLANNER_IMAGE_TAG` before deploying. Local use also needs
   Parent localization checks cover placeholders and raw template copy.
 - Screenshots are temporary validation artifacts. No live Gateway, production
   database, touch hardware, publication or deployment was used.
+
+
+## Color filters, pinned boards and composer cleanup — 10 December 2026
+
+- Build, vet and the full race suite passed: 145 checks across twelve packages,
+  using disposable loopback PostgreSQL and Brave/Chromium. Parent
+  `make test-localization` passed for all eight apps and configured Landing cards.
+- Board actions now read New card, Filter, Rename board, Delete board. The shared
+  twelve-color popover filters visible cards, updates counts and shows the chosen
+  circle on Filter; All colors restores the full board. Filtering preserves manual
+  order and composer drafts. Arrow-key navigation, Escape/focus return, no-match
+  results, and saving a default Slate card while filtered are covered.
+- Owner-scoped, revision-checked pins persist in the existing board JSON. The
+  overview orders pins first and saved activity within each group, including
+  across the 50-board page boundary. Pinning does not change saved activity.
+  A new additive index supports overview ordering; the existing sidebar activity
+  index remains. API tests cover unsigned/wrong-origin requests, other owners,
+  malformed flags, conflicts and unpinning. Browser checks cover failures,
+  explicit conflict reload/retry, independent pin controls and shell retention.
+- The inline composer and color picker stay inside the app's replaceable region.
+  Saving, canceling, filtering and column reordering preserve the right form;
+  accepted navigation removes it without duplicate IDs or a leftover bottom box.
+  Canceled navigation preserves drafts. Successful card deletion also clears its
+  draft guard before navigation, without waiting for the queued dialog close event.
+- English/Hungarian and light/dark checks passed at 320, 390, 768 and 1440 pixels
+  under production CSP. Button heights, viewport bounds, picker geometry and
+  screenshots were checked; action wrapping keeps tablet titles readable.
+  Affected production previews were refreshed; filter/pin validation screenshots
+  are also available as temporary artifacts.
+- No live Gateway, production data, other browser engines, physical touch hardware,
+  publication or deployment was used. The disposable database container was stopped.

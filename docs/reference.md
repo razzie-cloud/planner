@@ -10,11 +10,15 @@ and mutation includes that UUID, including for administrators.
 PostgreSQL is authoritative. `board_types` stores immutable custom templates;
 Simple, Kanban and Weekly plan are built-in starting points. `boards` stores each
 board as a JSONB document, with a separate durable revision and owner/id key.
-A board copies the selected type and column names at creation. The overview and
-sidebar list boards by last saved activity, newest first. Creation and successful
-board/card changes count as activity; viewing a board, failed changes and
-idempotent creation retries do not. Existing boards start with their creation
-time because earlier activity was not recorded. Columns have stable
+A board copies the selected type and column names at creation. The overview puts
+pinned boards first, with newest saved activity first within each group, across
+pagination. The sidebar lists all boards by newest saved activity. Creation and
+successful board/card edits count as activity; pinning/unpinning, viewing a board,
+failed changes and idempotent creation retries do not. Pins persist in the board's
+JSON document; historical boards default to unpinned. A separate overview index
+supports pin/activity ordering while the sidebar keeps its activity index.
+Existing boards start with their creation time because earlier activity was not
+recorded. Columns have stable
 UUIDs; a card's position within its column is determined by the document's order.
 
 Mutations lock one owner-scoped board row, check the submitted revision, apply the
@@ -52,8 +56,9 @@ finite without additional operator settings.
 | GET/HEAD | `/healthz`, `/readyz` | Private liveness/cached PostgreSQL readiness |
 
 Mutation JSON uses a `kind` of `create_card`, `edit_card`, `color`, `move_card`,
-`move_column`, `rename_board` or `delete_card`, plus `revision`. Renaming uses
-`name` (trimmed, 1–100 characters); deleting a card uses its `id`.
+`move_column`, `rename_board`, `pin_board` or `delete_card`, plus `revision`.
+Pinning uses the boolean `pinned` and the same owner-scoped revision lock as edits.
+Renaming uses `name` (trimmed, 1–100 characters); deleting a card uses its `id`.
 Cards use `id`; destinations use `column_id` and
 an optional `before` card/column UUID (empty means end). Only the fields required
 by that operation are used; full client board documents are never accepted.
@@ -84,7 +89,8 @@ active color circle. Column and board counts reflect the visible cards. Filterin
 keeps manual order, movement and composer drafts; the selection resets when leaving
 the board. New cards retain the default Slate color and may be hidden by a filter.
 The inline composer and color picker stay inside the app region so navigation
-removes them, including after saving, canceling or moving columns.
+removes them, including after saving, canceling or moving columns. Overview pin
+buttons remain independently clickable within each whole-board tile.
 Themes follow browser preference.
 No CDN, frontend build or inline script/style is needed.
 

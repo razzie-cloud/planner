@@ -162,5 +162,10 @@
 "Filter by color":"Szűrés szín szerint",
 "Filter by color: {color}":"Szűrés szín szerint: {color}",
 "All colors":"Minden szín",
-"{visible} of {total} cards":"{visible} / {total} kártya"
+"{visible} of {total} cards":"{visible} / {total} kártya",
+"Pin {name}":"{name} kitűzése",
+"Unpin {name}":"{name} kitűzésének megszüntetése",
+"Pin board":"Tábla kitűzése",
+"Unpin board":"Tábla kitűzésének megszüntetése",
+"Reload boards":"Táblák újratöltése"
 }

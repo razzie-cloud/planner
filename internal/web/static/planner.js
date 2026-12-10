@@ -55,7 +55,7 @@
       let value;
       try { value = await response.json(); } catch (_) { throw new Error(t("Planner could not save this change. Your draft is kept; try again.")); }
       if (!response.ok) {
-        if (response.status === 409 && board) $("#reload-current").hidden = false;
+        if (response.status === 409) $("#reload-current").hidden = false;
         throw new Error(value.error || t("Planner could not save this change. Your draft is kept; try again."));
       }
       if (board && value.id === board.id && value.revision > board.revision) {
@@ -90,7 +90,7 @@
     } catch (error) { notice(error.message); }
     finally { busy = false; }
   }
-  function navigate(url) { htmx.ajax("GET", url, {target:"#planner-app", swap:"outerHTML"}); }
+  function navigate(url) { return htmx.ajax("GET", url, {target:"#planner-app", swap:"outerHTML"}); }
   function markdown(value) {
     const template = document.createElement("template");
     template.innerHTML = writer.render(parser.parse(value));
@@ -146,7 +146,7 @@
   }
   function renderBoards() {
     $("#boards-empty").hidden = state.boards.length > 0;
-    $("#boards-list").innerHTML = state.boards.map(b => `<article class="board-tile"><span class="eyebrow">${escape(boardType(b))}</span><h2><a href="${pageURL("index.html", b.id)}" hx-get="${pageURL("index.html", b.id)}" hx-target="#planner-app" hx-swap="outerHTML">${escape(b.name)}</a></h2><ol class="mini-columns" aria-label="${h("Columns in order")}">${b.columns.map((name, i) => `<li><span>${escape(columnName(b,i))}</span><span class="color-counts">${colors.map(color => { const count = b.cards.filter(c => c.column === i && c.color === color).length; return count ? `<span class="color-count tone-${color.toLowerCase()}" aria-label="${h(count === 1 ? "{count} {color} card" : "{count} {color} cards", {count, color:t(color)})}" title="${h("{color}: {count}", {color:t(color), count})}">${count}</span>` : ""; }).join("") || '<small>0</small>'}</span></li>`).join("")}</ol><small>${escape(count(b.cards.length, "{count} card", "{count} cards"))} · ${escape(count(b.columns.length, "{count} column", "{count} columns"))}</small></article>`).join("");
+    $("#boards-list").innerHTML = state.boards.map(b => `<article class="board-tile" data-board="${b.id}" data-pinned="${b.pinned}"><div class="board-tile-top"><span class="eyebrow">${escape(boardType(b))}</span><button type="button" class="pin-toggle secondary outline" data-pin="${b.id}" aria-pressed="${b.pinned}" aria-label="${h(b.pinned ? "Unpin {name}" : "Pin {name}", {name:b.name})}" title="${h(b.pinned ? "Unpin board" : "Pin board")}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5-4 1-3 5-1 4-7-7 4-1 5-3 1-4ZM9 15l-6 6"/></svg></button></div><h2><a href="${pageURL("index.html", b.id)}" hx-get="${pageURL("index.html", b.id)}" hx-target="#planner-app" hx-swap="outerHTML">${escape(b.name)}</a></h2><ol class="mini-columns" aria-label="${h("Columns in order")}">${b.columns.map((name, i) => `<li><span>${escape(columnName(b,i))}</span><span class="color-counts">${colors.map(color => { const count = b.cards.filter(c => c.column === i && c.color === color).length; return count ? `<span class="color-count tone-${color.toLowerCase()}" aria-label="${h(count === 1 ? "{count} {color} card" : "{count} {color} cards", {count, color:t(color)})}" title="${h("{color}: {count}", {color:t(color), count})}">${count}</span>` : ""; }).join("") || '<small>0</small>'}</span></li>`).join("")}</ol><small>${escape(count(b.cards.length, "{count} card", "{count} cards"))} · ${escape(count(b.columns.length, "{count} column", "{count} columns"))}</small></article>`).join("");
   }
   function renderTypes() {
     $("#types-list").innerHTML = state.types.map(displayType).map(type => `<article class="type-card"><div class="section-heading"><h2>${escape(type.name)}</h2><span class="badge">${h(type.builtin ? "Starter" : "Custom")}</span></div>${type.description ? `<div class="markdown">${markdown(type.description)}</div>` : `<p class="hint">${h("No description")}</p>`}<ol class="column-chips" aria-label="${h("Columns in order")}">${type.columns.map(c => `<li>${escape(c)}</li>`).join("")}</ol><button type="button" class="secondary outline" data-use-type="${escape(type.id)}">${h("Create board")}</button></article>`).join("");
@@ -325,6 +325,7 @@
     }
     if (button.hasAttribute("data-close")) button.closest("dialog").close();
     if (button.id === "reload-current" || button.hasAttribute("data-reload-board")) {
+      if (!board) { navigate(location.pathname + location.search); return; }
       await reloadBoard();
       if ($("#reload-current").hidden) $$("[data-reload-board]").forEach(el => { el.hidden = true; });
     }
@@ -373,6 +374,16 @@
         $("#delete-feedback").textContent = error.message;
         $("#delete-reload").hidden = $("#reload-current").hidden;
       } finally { button.disabled = false; }
+    }
+    if (button.hasAttribute("data-pin")) {
+      const target = state.boards.find(b => b.id === button.dataset.pin);
+      button.disabled = true;
+      try {
+        await mutate("/api/boards/" + target.id, {kind:"pin_board", revision:target.revision, pinned:!target.pinned});
+        await navigate(location.pathname + location.search);
+        $(`[data-pin="${target.id}"]`)?.focus({preventScroll:true});
+      } catch (error) { notice(error.message); }
+      finally { if (button.isConnected) button.disabled = false; }
     }
     if (button.hasAttribute("data-color") || button.id === "filter-board") openColor(button);
     if (button.hasAttribute("data-swatch") || button.hasAttribute("data-clear-filter")) {

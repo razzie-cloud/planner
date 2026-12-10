@@ -470,6 +470,118 @@ func TestBoardsByLastActivity(t *testing.T) {
 	}
 }
 
+func TestPinnedBoardsKeepActivityOrder(t *testing.T) {
+	s := testStorage(t)
+	ctx := t.Context()
+	owner := uuid.New()
+	boards := make([]store.Board, store.PageSize+2)
+	for i := range boards {
+		var err error
+		boards[i], err = s.CreateBoard(ctx, owner, uuid.NewString(), fmt.Sprintf("Board %d", i), "simple")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	change := func(i int, c store.Change) {
+		t.Helper()
+		c.Revision = boards[i].Revision
+		var err error
+		boards[i], err = s.Change(ctx, owner, boards[i].ID, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(first ...int) {
+		t.Helper()
+		page, more, err := s.Boards(ctx, owner, 0)
+		if err != nil || !more || len(page) != store.PageSize {
+			t.Fatal(page, more, err)
+		}
+		for i, want := range first {
+			if page[i].ID != boards[want].ID {
+				t.Fatalf("position %d: got %s, want %s", i, page[i].Name, boards[want].Name)
+			}
+		}
+		last, more, err := s.Boards(ctx, owner, 1)
+		if err != nil || more || len(last) != 2 {
+			t.Fatal(last, more, err)
+		}
+		seen := map[string]bool{}
+		for _, b := range append(page, last...) {
+			if seen[b.ID] {
+				t.Fatal("duplicate across pages", b.ID)
+			}
+			seen[b.ID] = true
+		}
+	}
+	// Pin the two oldest boards in reverse activity order, across the page boundary.
+	change(1, store.Change{Kind: "pin_board", Pinned: true})
+	change(0, store.Change{Kind: "pin_board", Pinned: true})
+	check(1, 0, 51, 50)
+	loaded, err := s.Board(ctx, owner, boards[0].ID)
+	if err != nil || !loaded.Pinned {
+		t.Fatal("pin was not durable", loaded, err)
+	}
+	change(0, store.Change{Kind: "rename_board", Name: "Active pinned board"})
+	check(0, 1, 51, 50)
+	change(2, store.Change{Kind: "rename_board", Name: "Active unpinned board"})
+	check(0, 1, 2, 51)
+	change(0, store.Change{Kind: "pin_board", Pinned: false})
+	change(1, store.Change{Kind: "pin_board", Pinned: false})
+	check(2, 0, 51, 50)
+	links, err := s.BoardLinks(ctx, owner)
+	if err != nil || links[0].ID != boards[2].ID || links[1].ID != boards[0].ID {
+		t.Fatal("pinning must not change saved activity", links, err)
+	}
+}
+
+func TestPinBoardAPI(t *testing.T) {
+	s := testStorage(t)
+	owner, other := uuid.New(), uuid.New()
+	signer := newTestSigner(t, testOrigin)
+	handler, err := New(config.Config{Origin: testOrigin}, s, signer.verifier, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.CreateBoard(t.Context(), owner, uuid.NewString(), "Board", "simple")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, body string
+		who        uuid.UUID
+		origin     string
+		signed     bool
+		want       int
+	}{
+		{"unsigned", `{"kind":"pin_board","revision":1,"pinned":true}`, owner, testOrigin, false, 401},
+		{"origin", `{"kind":"pin_board","revision":1,"pinned":true}`, owner, "https://other.example", true, 403},
+		{"other owner", `{"kind":"pin_board","revision":1,"pinned":true}`, other, testOrigin, true, 404},
+		{"invalid flag", `{"kind":"pin_board","revision":1,"pinned":"true"}`, owner, testOrigin, true, 422},
+		{"pin", `{"kind":"pin_board","revision":1,"pinned":true}`, owner, testOrigin, true, 200},
+		{"stale", `{"kind":"pin_board","revision":1,"pinned":false}`, owner, testOrigin, true, 409},
+		{"unpin", `{"kind":"pin_board","revision":2,"pinned":false}`, owner, testOrigin, true, 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest("POST", testOrigin+"/api/boards/"+b.ID, strings.NewReader(tc.body))
+			r.Header.Set("Origin", tc.origin)
+			r.Header.Set("Content-Type", "application/json")
+			if tc.signed {
+				signer.sign(r, testOrigin, tc.who)
+			}
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, r)
+			if w.Code != tc.want {
+				t.Fatalf("%d: %s", w.Code, w.Body.String())
+			}
+		})
+	}
+	loaded, err := s.Board(t.Context(), owner, b.ID)
+	if err != nil || loaded.Pinned || loaded.Revision != 3 {
+		t.Fatal(loaded, err)
+	}
+}
+
 func TestRenameAndDeleteCardAPI(t *testing.T) {
 	s := testStorage(t)
 	owner, other := uuid.New(), uuid.New()

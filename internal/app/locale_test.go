@@ -57,7 +57,11 @@ func TestLocalizedPagesAndErrors(t *testing.T) {
 					t.Fatalf("%s: %d %v", path, w.Code, w.Header())
 				}
 				body := w.Body.String()
-				if !strings.Contains(body, language.T("Your workspace")) || !strings.Contains(body, language.T("Reload board")) {
+				reload := "Reload board"
+				if path == "/boards" {
+					reload = "Reload boards"
+				}
+				if !strings.Contains(body, language.T("Your workspace")) || !strings.Contains(body, language.T(reload)) {
 					t.Fatal("missing localized shell")
 				}
 				if !fragment && !strings.Contains(body, `<html lang="`+language.Tag()+`">`) {

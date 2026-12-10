@@ -125,6 +125,10 @@ small,.muted,.hint { color:var(--pico-muted-color); }
 article { margin:0; padding:1.3rem; border:1px solid var(--pico-muted-border-color); box-shadow:none; }
 .overview-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr)); gap:1rem; }
 .board-tile { position:relative; display:flex; flex-direction:column; gap:.85rem; }
+.board-tile-top { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+.board-tile-top .eyebrow { margin:0; }
+.pin-toggle { position:relative; z-index:1; flex-shrink:0; padding:.4rem; width:40px; height:40px; }
+.pin-toggle[aria-pressed="true"] { color:#101722; background:#ffcb67; border-color:#c49b44; }
 .board-tile h2 { margin:0; overflow-wrap:anywhere; }
 .board-tile h2 a { color:var(--pico-h2-color); text-decoration:none; }
 .board-tile h2 a::after { content:""; position:absolute; inset:0; border-radius:var(--pico-border-radius); }
