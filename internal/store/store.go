@@ -45,9 +45,16 @@ type Board struct {
 	Revision    int64    `json:"revision"`
 	Pinned      bool     `json:"pinned"`
 }
-type Store struct{ db *sql.DB }
+type Limits struct {
+	MaxBoards, MaxCardsPerBoard int
+}
 
-func New(db *sql.DB) *Store { return &Store{db} }
+type Store struct {
+	db     *sql.DB
+	limits Limits
+}
+
+func New(db *sql.DB, limits Limits) *Store { return &Store{db: db, limits: limits} }
 func Defaults() []Type {
 	return []Type{
 		{ID: "simple", Name: "Simple", Description: "A little structure for everyday plans.", Columns: []string{"To do", "Doing", "Done"}, Builtin: true},
@@ -166,15 +173,38 @@ func (s *Store) CreateBoard(ctx context.Context, owner uuid.UUID, id, name, type
 		b.ColumnIDs = append(b.ColumnIDs, uuid.NewString())
 	}
 	raw, _ := json.Marshal(b)
-	_, err = s.db.ExecContext(ctx, "INSERT INTO boards(owner,id,data) VALUES($1,$2,$3) ON CONFLICT(owner,id) DO NOTHING", owner, id, raw)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Board{}, err
 	}
-	current, err := s.Board(ctx, owner, id)
-	if err == nil && (current.Name != b.Name || current.Type != b.Type) {
-		return Board{}, ErrConflict
+	defer tx.Rollback()
+	// Use the same per-owner lock as type creation: concurrent creates cannot
+	// exceed capacity, and every query uses this transaction's connection.
+	if _, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", owner.String()); err != nil {
+		return Board{}, err
 	}
-	return current, err
+	current, err := readBoard(tx.QueryRowContext(ctx, "SELECT data,revision FROM boards WHERE owner=$1 AND id=$2", owner, id))
+	if err == nil {
+		if current.Name != b.Name || current.Type != b.Type {
+			return Board{}, ErrConflict
+		}
+		// A retry remains successful even if the configured limit was lowered.
+		return current, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return Board{}, err
+	}
+	var count int
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM boards WHERE owner=$1", owner).Scan(&count); err != nil {
+		return Board{}, err
+	}
+	if count >= s.limits.MaxBoards {
+		return Board{}, ErrLimit
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO boards(owner,id,data) VALUES($1,$2,$3)", owner, id, raw); err != nil {
+		return Board{}, err
+	}
+	return b, tx.Commit()
 }
 func readBoard(row interface{ Scan(...any) error }) (Board, error) {
 	var b Board
@@ -286,7 +316,7 @@ func index(values []string, s string) int {
 	}
 	return -1
 }
-func apply(b *Board, c Change) error {
+func apply(b *Board, c Change, maxCards int) error {
 	column := index(b.ColumnIDs, c.ColumnID)
 	ci := -1
 	for i := range b.Cards {
@@ -317,7 +347,7 @@ func apply(b *Board, c Change) error {
 		if ci >= 0 {
 			return ErrConflict
 		}
-		if len(b.Cards) >= 1000 {
+		if len(b.Cards) >= maxCards {
 			return ErrLimit
 		}
 		b.Cards = append(b.Cards, card)
@@ -449,7 +479,7 @@ func (s *Store) Change(ctx context.Context, owner uuid.UUID, id string, c Change
 	if b.Revision != c.Revision {
 		return b, ErrConflict
 	}
-	if err = apply(&b, c); err != nil {
+	if err = apply(&b, c, s.limits.MaxCardsPerBoard); err != nil {
 		return Board{}, err
 	}
 	b.Revision++

@@ -35,9 +35,12 @@ chooses a different destination after another user's tab reordered columns.
 
 Limits are 100 characters for board/type names, 80 per column name, 160 for card
 titles, 10,000 for descriptions, 1–64 columns, 200 custom types per owner and
-1,000 cards / 8 MiB per board. Requests are bounded to 64 KiB; board overview pages
-contain at most 50 boards. These fixed bounds keep parsing, UI and transactions
-finite without additional operator settings.
+8 MiB per board. Operator-configured limits default to 256 boards per owner and
+1,024 cards per board. Requests are bounded to 64 KiB; board overview pages
+contain at most 50 boards. Limits are positive integers and apply only to new additions; lowering them
+preserves existing boards/cards and allows editing, moving and deletion. Creation
+retries remain idempotent at capacity, and concurrent creates cannot exceed the
+limits. The 8 MiB document bound still applies when the card limit is raised.
 
 ## Routes
 
@@ -122,6 +125,8 @@ unchanged. Catalog tests and built-in-source coverage run in the ordinary suite.
 | `POSTGRES_PASSWORD_FILE` | `--postgres-password-file` | Optional direct database password file |
 | `BROKER_TOKEN_FILE` | `--broker-token-file` | Scoped broker token file |
 | `BROKER_CA_FILE` | `--broker-ca-file` | Broker TLS CA file |
+| `MAX_BOARDS` | `--max-boards` | Maximum boards per owner; default 256 |
+| `MAX_CARDS_PER_BOARD` | `--max-cards-per-board` | Maximum cards (tasks) across all columns of a board; default 1024 |
 | `LOG_LEVEL` | `--log-level` | DEBUG, INFO, WARN or ERROR; default INFO |
 
 Startup has a bounded discovery/connect/migration/key-fetch deadline. Health checks

@@ -132,7 +132,7 @@ func (a *Server) failure(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, store.ErrConflict):
 		status, message = 409, "The saved board changed. Your draft is kept. Reload the board before applying this change."
 	case errors.Is(err, store.ErrLimit):
-		status, message = 422, "This board or type has reached its capacity."
+		status, message = 422, "This account, board or type has reached its capacity."
 	default:
 		logging.Fail(r.Context(), slog.LevelError, "planner_state", err)
 	}

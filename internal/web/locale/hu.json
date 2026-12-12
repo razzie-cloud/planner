@@ -129,7 +129,7 @@
 "This board or card is unavailable.":"Ez a tábla vagy kártya nem érhető el.",
 "Check the names, column choices and description lengths.":"Ellenőrizd a neveket, a kiválasztott oszlopokat és a leírások hosszát.",
 "The saved board changed. Your draft is kept. Reload the board before applying this change.":"A mentett tábla megváltozott. A piszkozat megmaradt. Töltsd újra a táblát a módosítás alkalmazása előtt.",
-"This board or type has reached its capacity.":"Ez a tábla vagy típus elérte a megengedett méretet.",
+"This account, board or type has reached its capacity.":"Ez a fiók, tábla vagy típus elérte a megengedett méretet.",
 "Slate":"Palaszürke",
 "Blue":"Kék",
 "Green":"Zöld",

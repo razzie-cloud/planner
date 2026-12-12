@@ -185,3 +185,16 @@ publish/select `PLANNER_IMAGE_TAG` before deploying. Local use also needs
   are also available as temporary artifacts.
 - No live Gateway, production data, other browser engines, physical touch hardware,
   publication or deployment was used. The disposable database container was stopped.
+
+## Configurable capacity — 12 December 2026
+
+- Added positive `MAX_BOARDS`/`--max-boards` (256 per owner) and
+  `MAX_CARDS_PER_BOARD`/`--max-cards-per-board` (1024 across a board's columns).
+  Per-owner advisory locking serializes board creation; card creation keeps the
+  existing board row lock. Existing data remains editable above lowered limits.
+- Build, vet, full tests and race tests passed with disposable loopback PostgreSQL.
+  Coverage includes configuration precedence/validation, concurrent capacity,
+  owner isolation, retries at capacity, deletion freeing slots, localized HTTP
+  errors, and raising/lowering the card limit. Browser checks were not enabled
+  for this batch; the existing 8 MiB board bound remains in force.
+- No migration, dependency, publication or deployment was needed.

@@ -76,6 +76,10 @@ func (s testSigner) sign(r *http.Request, audience string, owner uuid.UUID) {
 }
 
 func testStorage(t *testing.T) *store.Store {
+	return testStorageWithLimits(t, store.Limits{MaxBoards: 256, MaxCardsPerBoard: 1024})
+}
+
+func testStorageWithLimits(t *testing.T, limits store.Limits) *store.Store {
 	t.Helper()
 	raw := os.Getenv("TEST_DATABASE_URL")
 	if raw == "" {
@@ -107,7 +111,7 @@ func testStorage(t *testing.T) *store.Store {
 	if e = db.Migrate(t.Context(), database); e != nil {
 		t.Fatal(e)
 	}
-	return store.New(database)
+	return store.New(database, limits)
 }
 func TestProtectedBoundaries(t *testing.T) {
 	signer := newTestSigner(t, testOrigin)

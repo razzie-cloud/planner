@@ -36,6 +36,36 @@ func TestLoadOriginsAndFlags(t *testing.T) {
 	}
 }
 
+func TestCapacityConfiguration(t *testing.T) {
+	values := validEnv()
+	load := func(args ...string) (Config, error) {
+		return Load(args, func(k string) string { return values[k] })
+	}
+	c, err := load()
+	if err != nil || c.MaxBoards != 256 || c.MaxCardsPerBoard != 1024 {
+		t.Fatalf("default limits: %+v, %v", c, err)
+	}
+	values["MAX_BOARDS"], values["MAX_CARDS_PER_BOARD"] = "300", "2048"
+	c, err = load()
+	if err != nil || c.MaxBoards != 300 || c.MaxCardsPerBoard != 2048 {
+		t.Fatalf("environment limits: %+v, %v", c, err)
+	}
+	for _, key := range []string{"MAX_BOARDS", "MAX_CARDS_PER_BOARD"} {
+		for _, invalid := range []string{"0", "-1", "1.5", "bad", "999999999999999999999"} {
+			values[key] = invalid
+			if _, err := load(); err == nil {
+				t.Errorf("accepted %s=%s", key, invalid)
+			}
+		}
+		values[key] = "10"
+	}
+	values["MAX_BOARDS"], values["MAX_CARDS_PER_BOARD"] = "invalid", "invalid"
+	c, err = load("--max-boards=1", "--max-cards-per-board=2")
+	if err != nil || c.MaxBoards != 1 || c.MaxCardsPerBoard != 2 {
+		t.Fatalf("flags must override environment: %+v, %v", c, err)
+	}
+}
+
 func TestDirectURIWinsAndPasswordFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "password")
 	if err := os.WriteFile(path, []byte("secret@with:reserved\n"), 0600); err != nil {

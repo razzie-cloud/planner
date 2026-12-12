@@ -20,10 +20,12 @@ type Config struct {
 	Port, Origin, LandingOrigin, AccessGatewayURL string
 	PostgresURI, PostgresURIFrom, PasswordFile    string
 	BrokerTokenFile, BrokerCAFile, LogLevel       string
+	MaxBoards, MaxCardsPerBoard                   int
 }
 
 func Load(args []string, env func(string) string) (Config, error) {
 	var c Config
+	var maxBoards, maxCards string
 	f := flag.NewFlagSet("planner", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
 	str := func(dest *string, name, variable, fallback string) {
@@ -43,6 +45,8 @@ func Load(args []string, env func(string) string) (Config, error) {
 	str(&c.BrokerTokenFile, "broker-token-file", "BROKER_TOKEN_FILE", "")
 	str(&c.BrokerCAFile, "broker-ca-file", "BROKER_CA_FILE", "")
 	str(&c.LogLevel, "log-level", "LOG_LEVEL", "INFO")
+	str(&maxBoards, "max-boards", "MAX_BOARDS", "256")
+	str(&maxCards, "max-cards-per-board", "MAX_CARDS_PER_BOARD", "1024")
 	if err := f.Parse(args); err != nil {
 		return c, errors.New("invalid command-line configuration")
 	}
@@ -52,6 +56,14 @@ func Load(args []string, env func(string) string) (Config, error) {
 	p, err := strconv.Atoi(c.Port)
 	if err != nil || p < 1 || p > 65535 {
 		return c, errors.New("SERVICE_PORT must be between 1 and 65535")
+	}
+	c.MaxBoards, err = strconv.Atoi(maxBoards)
+	if err != nil || c.MaxBoards < 1 {
+		return c, errors.New("MAX_BOARDS must be a positive integer")
+	}
+	c.MaxCardsPerBoard, err = strconv.Atoi(maxCards)
+	if err != nil || c.MaxCardsPerBoard < 1 {
+		return c, errors.New("MAX_CARDS_PER_BOARD must be a positive integer")
 	}
 	for name, value := range map[string]string{"ORIGIN": c.Origin, "LANDING_ORIGIN": c.LandingOrigin} {
 		if !validOrigin(value) {
