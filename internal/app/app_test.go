@@ -432,6 +432,7 @@ func TestBoardsByLastActivity(t *testing.T) {
 		createCard,
 		{Kind: "edit_card", ID: cardID, Title: "Edited task", Color: "Slate"},
 		{Kind: "color", ID: cardID, Color: "Gold"},
+		{Kind: "color_names", ColorNames: map[string]string{"Gold": "Priority"}},
 		{Kind: "move_card", ID: cardID, ColumnID: older.ColumnIDs[1]},
 		{Kind: "move_column", ColumnID: older.ColumnIDs[0]},
 		{Kind: "rename_board", Name: "Renamed"},

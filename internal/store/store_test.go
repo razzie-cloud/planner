@@ -110,3 +110,25 @@ func TestCardCapacityOnlyBlocksAdditions(t *testing.T) {
 		t.Fatal("raised capacity ignored", err)
 	}
 }
+
+func TestColorNamesValidation(t *testing.T) {
+	b := Board{ColorNames: map[string]string{"Gold": "Original"}}
+	for _, names := range []map[string]string{
+		{"unknown": "Label"}, {"gold": "Label"}, {"Blue": strings.Repeat("x", 81)},
+		{"Blue": "bad\x00name"}, {"Blue": string([]byte{0xff})},
+	} {
+		if err := apply(&b, Change{Kind: "color_names", ColorNames: names}, 1024); err != ErrInvalid || b.ColorNames["Gold"] != "Original" {
+			t.Fatal("invalid names changed the board", err, b.ColorNames)
+		}
+	}
+	names := map[string]string{}
+	for _, color := range Colors {
+		names[color] = "  " + strings.Repeat("ű", 80) + "  "
+	}
+	if err := apply(&b, Change{Kind: "color_names", ColorNames: names}, 1024); err != nil || len(b.ColorNames) != 12 || b.ColorNames["Gold"] != strings.Repeat("ű", 80) {
+		t.Fatal("valid Unicode names", err, b.ColorNames)
+	}
+	if err := apply(&b, Change{Kind: "color_names", ColorNames: map[string]string{"Gold": "  "}}, 1024); err != nil || len(b.ColorNames) != 0 {
+		t.Fatal("empty names must restore defaults", err, b.ColorNames)
+	}
+}

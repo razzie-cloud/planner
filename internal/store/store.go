@@ -35,15 +35,16 @@ type Card struct {
 	Column      int    `json:"column"`
 }
 type Board struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Type        string   `json:"type"`
-	BuiltinType string   `json:"builtin_type,omitempty"`
-	Columns     []string `json:"columns"`
-	ColumnIDs   []string `json:"column_ids"`
-	Cards       []Card   `json:"cards"`
-	Revision    int64    `json:"revision"`
-	Pinned      bool     `json:"pinned"`
+	ID          string            `json:"id"`
+	Name        string            `json:"name"`
+	Type        string            `json:"type"`
+	BuiltinType string            `json:"builtin_type,omitempty"`
+	Columns     []string          `json:"columns"`
+	ColumnIDs   []string          `json:"column_ids"`
+	Cards       []Card            `json:"cards"`
+	Revision    int64             `json:"revision"`
+	Pinned      bool              `json:"pinned"`
+	ColorNames  map[string]string `json:"color_names,omitempty"`
 }
 type Limits struct {
 	MaxBoards, MaxCardsPerBoard int
@@ -296,16 +297,17 @@ func (s *Store) DeleteBoard(ctx context.Context, owner uuid.UUID, id string, rev
 }
 
 type Change struct {
-	Kind        string `json:"kind"`
-	Pinned      bool   `json:"pinned"`
-	Name        string `json:"name"`
-	Revision    int64  `json:"revision"`
-	ID          string `json:"id"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Color       string `json:"color"`
-	ColumnID    string `json:"column_id"`
-	Before      string `json:"before"`
+	Kind        string            `json:"kind"`
+	Pinned      bool              `json:"pinned"`
+	Name        string            `json:"name"`
+	Revision    int64             `json:"revision"`
+	ID          string            `json:"id"`
+	Title       string            `json:"title"`
+	Description string            `json:"description"`
+	Color       string            `json:"color"`
+	ColumnID    string            `json:"column_id"`
+	Before      string            `json:"before"`
+	ColorNames  map[string]string `json:"color_names"`
 }
 
 func index(values []string, s string) int {
@@ -326,6 +328,18 @@ func apply(b *Board, c Change, maxCards int) error {
 		}
 	}
 	switch c.Kind {
+	case "color_names":
+		names := make(map[string]string)
+		for color, name := range c.ColorNames {
+			name = strings.TrimSpace(name)
+			if index(Colors, color) < 0 || !text(name, 80, false) {
+				return ErrInvalid
+			}
+			if name != "" {
+				names[color] = name
+			}
+		}
+		b.ColorNames = names
 	case "pin_board":
 		b.Pinned = c.Pinned
 	case "rename_board":

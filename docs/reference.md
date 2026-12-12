@@ -59,7 +59,12 @@ limits. The 8 MiB document bound still applies when the card limit is raised.
 | GET/HEAD | `/healthz`, `/readyz` | Private liveness/cached PostgreSQL readiness |
 
 Mutation JSON uses a `kind` of `create_card`, `edit_card`, `color`, `move_card`,
-`move_column`, `rename_board`, `pin_board` or `delete_card`, plus `revision`.
+`move_column`, `rename_board`, `pin_board`, `color_names` or `delete_card`, plus `revision`.
+The `color_names` change replaces the board's optional color-name map, keyed by
+the twelve standard color identifiers (for example `{"Gold":"Priority"}`). Names
+are trimmed and bounded to 80 Unicode characters; empty/omitted names restore
+standard color tooltips. Names are user content, stored on that board only, and
+never change color identifiers or board types.
 Pinning uses the boolean `pinned` and the same owner-scoped revision lock as edits.
 Renaming uses `name` (trimmed, 1–100 characters); deleting a card uses its `id`.
 Cards use `id`; destinations use `column_id` and
@@ -88,7 +93,11 @@ changes keep drafts; dialog reload controls fetch current state for explicit ret
 Renaming updates the heading, sidebar and browser title together.
 The board actions are New card, Filter, Rename board and Delete board. Filter uses
 the existing twelve-color picker with an All colors reset; its button shows the
-active color circle. Column and board counts reflect the visible cards. Filtering
+active color circle. **Filter → Name colors** opens a dialog for optional
+board-specific tooltips. Filter swatches, card color controls and the editor
+picker show the saved names alongside the localized standard colors. Saves use
+the normal revision lock; errors/conflicts retain drafts for explicit reload
+and retry. Column and board counts reflect the visible cards. Filtering
 keeps manual order, movement and composer drafts; the selection resets when leaving
 the board. New cards retain the default Slate color and may be hidden by a filter.
 The inline composer and color picker stay inside the app region so navigation

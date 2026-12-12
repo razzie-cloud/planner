@@ -167,5 +167,10 @@
 "Unpin {name}":"{name} kitűzésének megszüntetése",
 "Pin board":"Tábla kitűzése",
 "Unpin board":"Tábla kitűzésének megszüntetése",
-"Reload boards":"Táblák újratöltése"
+"Reload boards":"Táblák újratöltése",
+"Name colors":"Színek elnevezése",
+"Close color names":"Színnevek bezárása",
+"Names appear as tooltips on this board. Leave a name empty to use the standard color name.":"A nevek ezen a táblán jelennek meg elemleírásként. Az alapértelmezett színnév használatához hagyd üresen a mezőt.",
+"Color names saved.":"Színnevek mentve.",
+"{color}: {name}":"{color}: {name}"
 }

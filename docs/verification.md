@@ -208,3 +208,28 @@ publish/select `PLANNER_IMAGE_TAG` before deploying. Local use also needs
   including circle/text centerlines, adjacent button heights, keyboard filtering,
   swaps and retained drafts under production CSP. Temporary desktop/mobile
   screenshots were visually inspected.
+
+## Per-board color names — 12 December 2026
+
+- **Filter → Name colors** edits optional names for all twelve colors on the
+  current board. Filter/card/editor swatches and card color controls show names
+  beside the standard localized color. Blank fields restore defaults. Names are
+  bounded user content, independent of board types and other boards; color
+  identifiers remain unchanged. The optional JSON field needs no migration.
+- Build, vet, full suite and race suite passed all 163 checks across twelve
+  packages with disposable loopback PostgreSQL and Brave. Parent
+  `make test-localization` passed. Tests cover validation, ownership, durability,
+  clearing, unchanged card colors, activity ordering and stale-write rejection.
+- Browser checks passed in English/Hungarian, light/dark at 320/390/768/1440
+  pixels under production CSP. Checked field edges, control heights, color-label
+  centerlines/containment, safe tooltip text, cancellation/Escape and focus return,
+  preserved composer and dialog drafts, failed saves, conflict reload and explicit
+  retry. Reviewed desktop/tablet/mobile screenshots; widened the label column
+  after review so the Hungarian Orange label fits beside its field at 320 pixels.
+- Refreshed affected board/dialog previews and saved new name-dialog examples:
+  [English desktop](screenshots/color-names-light-desktop.png),
+  [English mobile](screenshots/color-names-dark-mobile.png),
+  [Hungarian desktop](screenshots/color-names-hu-light-desktop.png),
+  [Hungarian mobile](screenshots/color-names-hu-dark-mobile.png).
+- Tests used signed local identity fixtures, without live Gateway/production data,
+  other browser engines or physical touch hardware. Nothing was published/deployed.

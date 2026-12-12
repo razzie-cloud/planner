@@ -107,7 +107,11 @@
     $("#" + input.dataset.preview).innerHTML = input.value.trim() ? markdown(input.value) : `<p class="muted">${h("Nothing to preview yet.")}</p>`;
   }
   function colorTrigger(color, id, label) {
-    return `<button type="button" class="color-trigger tone-${color.toLowerCase()}" data-color="${id}" aria-label="${h("Color for {title}: {color}", {title:label, color:t(color)})}" title="${h("{color}; change color", {color:t(color)})}" aria-controls="color-picker" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
+    return `<button type="button" class="color-trigger tone-${color.toLowerCase()}" data-color="${id}" aria-label="${h("Color for {title}: {color}", {title:label, color:colorLabel(color)})}" title="${h("{color}; change color", {color:colorLabel(color)})}" aria-controls="color-picker" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
+  }
+  function colorLabel(color) {
+    const name = board?.color_names?.[color];
+    return name ? t("{color}: {name}", {color:t(color), name}) : t(color);
   }
   const grip = '<svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="1.2"/><circle cx="10" cy="4" r="1.2"/><circle cx="4" cy="9" r="1.2"/><circle cx="10" cy="9" r="1.2"/><circle cx="4" cy="14" r="1.2"/><circle cx="10" cy="14" r="1.2"/></svg>';
   function placeCard(column, before = "end", title = t("Place here")) {
@@ -129,7 +133,8 @@
     $("#board-total").textContent = filterColor ? t("{visible} of {total} cards", {visible:board.cards.filter(c => c.color === filterColor).length, total:board.cards.length}) : count(board.cards.length, "{count} card", "{count} cards");
     const filter = $("#filter-board");
     filter.innerHTML = `${filterColor ? `<span class="color-dot tone-${filterColor.toLowerCase()}" aria-hidden="true"></span>` : ""}${h("Filter")}`;
-    filter.setAttribute("aria-label", filterColor ? t("Filter by color: {color}", {color:t(filterColor)}) : t("Filter by color"));
+    filter.setAttribute("aria-label", filterColor ? t("Filter by color: {color}", {color:colorLabel(filterColor)}) : t("Filter by color"));
+    filter.title = filterColor ? colorLabel(filterColor) : t("Filter by color");
     const placeColumn = i => picked?.kind === "column" ? `<button type="button" class="place-column" data-place-column="${i}" aria-label="${i < board.columns.length ? h("Place column before {name}", {name:columnName(board,i)}) : h("Place column at the end")}">${h("Place here")}</button>` : "";
     if (composer !== null) $("#planner-app").append($("#quick-card"));
     $("#board").innerHTML = board.columns.map((_, i) => {
@@ -270,8 +275,8 @@
     const filtering = button.id === "filter-board";
     picker.setAttribute("aria-label", t(filtering ? "Filter by color" : "Card color"));
     const current = filtering ? filterColor : button.dataset.color === "editor" ? $("#card-form").dataset.color : board.cards.find(c => c.id === button.dataset.color).color;
-    picker.innerHTML = colors.map(color => `<button type="button" class="color-swatch tone-${color.toLowerCase()}" data-swatch="${color}" title="${h(color)}" aria-label="${h(color)}" aria-pressed="${color === current}"><span class="color-dot" aria-hidden="true"></span></button>`).join("");
-    if (filtering) picker.insertAdjacentHTML("beforeend", `<button type="button" class="all-colors secondary outline" data-clear-filter aria-pressed="${!filterColor}">${h("All colors")}</button>`);
+    picker.innerHTML = colors.map(color => `<button type="button" class="color-swatch tone-${color.toLowerCase()}" data-swatch="${color}" title="${escape(colorLabel(color))}" aria-label="${escape(colorLabel(color))}" aria-pressed="${color === current}"><span class="color-dot" aria-hidden="true"></span></button>`).join("");
+    if (filtering) picker.insertAdjacentHTML("beforeend", `<button type="button" class="all-colors secondary outline" data-clear-filter aria-pressed="${!filterColor}">${h("All colors")}</button><button type="button" class="name-colors secondary outline" id="name-colors">${h("Name colors")}</button>`);
     button.classList.add("picker-anchor");
     button.setAttribute("aria-expanded", "true");
     button.focus({preventScroll:true});
@@ -322,6 +327,13 @@
       const ticket = event.target.closest(".ticket");
       if (ticket && !event.target.closest("a,input,textarea,select,summary") && !window.getSelection()?.toString()) openCard(ticket.dataset.card, $("[data-edit]", ticket));
       return;
+    }
+    if (button.id === "name-colors") {
+      $("#color-picker").hidePopover();
+      $("#color-name-fields").innerHTML = colors.map(color => `<div class="color-name-row"><label for="color-name-${color}"><span class="color-dot tone-${color.toLowerCase()}" aria-hidden="true"></span>${h(color)}</label><input id="color-name-${color}" data-color-name="${color}" maxlength="80" value="${escape(board.color_names?.[color] || "")}" aria-describedby="color-names-help" autocomplete="off"></div>`).join("");
+      $("[data-reload-board]", $("#color-names-form")).hidden = true;
+      openDialog("#color-names-dialog", $("#filter-board"));
+      $("[data-color-name]").focus();
     }
     if (button.hasAttribute("data-close")) button.closest("dialog").close();
     if (button.id === "reload-current" || button.hasAttribute("data-reload-board")) {
@@ -399,8 +411,8 @@
         $("#card-form").dataset.color = color;
         dirtyForms.add("card-form");
         colorSource.className = "color-trigger tone-" + color.toLowerCase();
-        colorSource.setAttribute("aria-label", t("Card color: {color}", {color:t(color)}));
-        colorSource.title = t("{color}; change color", {color:t(color)});
+        colorSource.setAttribute("aria-label", t("Card color: {color}", {color:colorLabel(color)}));
+        colorSource.title = t("{color}; change color", {color:colorLabel(color)});
         $("#color-picker").hidePopover(); colorSource.focus();
       } else {
         pendingColor = {id:colorSource.dataset.color, color};
@@ -487,6 +499,14 @@
     const submit = $('[type="submit"]', form); submit.disabled = true;
     const requestID = form.dataset.requestID || nextID(); form.dataset.requestID = requestID;
     try {
+      if (form.id === "color-names-form") {
+        const names = Object.fromEntries($$("[data-color-name]", form).map(input => [input.dataset.colorName, input.value.trim()]));
+        board = await mutate("/api/boards/" + board.id, {kind:"color_names", revision:board.revision, color_names:names});
+        state.board = board;
+        renderBoard();
+        $("#color-names-dialog").close();
+        notice(t("Color names saved."));
+      }
       if (form.id === "rename-form") {
         board = await mutate("/api/boards/" + board.id, {kind:"rename_board", revision:board.revision, name:$("#rename-name").value.trim()});
         state.board = board;
