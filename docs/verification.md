@@ -198,3 +198,13 @@ publish/select `PLANNER_IMAGE_TAG` before deploying. Local use also needs
   errors, and raising/lowering the card limit. Browser checks were not enabled
   for this batch; the existing 8 MiB board bound remains in force.
 - No migration, dependency, publication or deployment was needed.
+
+## Board action alignment — 12 December 2026
+
+- Centered the active filter circle beside its text and restored “+ New card”
+  using the existing English/Hungarian catalog entries.
+- Build, vet, full race suite with PostgreSQL/Brave and parent localization checks
+  passed. Browser checks cover both languages/themes at 320/390/768/1440 pixels,
+  including circle/text centerlines, adjacent button heights, keyboard filtering,
+  swaps and retained drafts under production CSP. Temporary desktop/mobile
+  screenshots were visually inspected.
