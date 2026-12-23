@@ -233,3 +233,18 @@ publish/select `PLANNER_IMAGE_TAG` before deploying. Local use also needs
   [Hungarian mobile](screenshots/color-names-hu-dark-mobile.png).
 - Tests used signed local identity fixtures, without live Gateway/production data,
   other browser engines or physical touch hardware. Nothing was published/deployed.
+
+## Board list view — 23 December 2026
+
+- Built and vetted Planner, ran the full and race suites with disposable
+  PostgreSQL 17 and headless Brave, and ran the parent localization checks.
+- Checked English and Hungarian in light and dark themes at 320, 390, 768 and
+  1440 px. Reviewed the rendered list, control alignment and destination menu.
+  Browser tests check one card per row, initial view, menu bounds, keyboard
+  selection, Escape, combined filters and separate board preferences.
+- Exercised failed and successful moves, navigation back to the saved card,
+  draft retention across views and creation under both filters. The browser
+  fixture uses the real handlers, database and CSP with a test identity.
+- See the [mobile list](screenshots/board-dark-mobile.png) and move menus in
+  [English](screenshots/list-move-light-mobile.png) and
+  [Hungarian](screenshots/list-move-hu-dark-mobile.png).

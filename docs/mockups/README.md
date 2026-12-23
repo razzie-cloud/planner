@@ -3,6 +3,32 @@
 Interactive HTML concepts using local PicoCSS, HTMX and the shared Razzie Cloud
 brand and account header. All application state is simulated in the browser.
 
+## Small-screen task list
+
+Run `go run scripts/serve.go` from the parent checkout and open
+[the preview](http://127.0.0.1:8765/services/planner/docs/mockups/task-list.html).
+The [light](task-list.html) and [dark](dark/task-list.html) pages use Planner’s
+current stylesheet. Switch between English and Hungarian in the preview bar.
+
+- On first opening each board, List is selected through 760 px and Columns above it.
+  Switch views, visit Weekend trip, then return to Home projects. Each board keeps
+  its view and filters for this tab.
+- List follows column order and the manual order within each column. Try **To do**
+  and **Blue** for two matches, then **Gold** for an empty result. Clear filters
+  restores all cards.
+- Tap the column name under a title to [move a card](task-list-move-mobile.png)
+  ([dark mode](dark/task-list-move-mobile.png)). Select a destination to append the card
+  there immediately. A confirmation remains visible if the filters hide it.
+  The colored tab opens the twelve swatches. Both menus support arrow keys and Escape.
+- Open any card to edit its title, column or color. New cards start with the active
+  filters. The compact sample editor uses a local HTMX receipt. Changes stay in
+  session storage. This preview omits descriptions, drag controls and board management.
+
+Compare [List](task-list-mobile.png), [Columns](task-columns-mobile.png),
+[combined filters](dark/task-list-filtered-mobile.png) and
+[Hungarian List](dark/task-list-hu-mobile.png).
+
+
 ## Screens
 
 | Screen | Light | Dark | Screenshots |

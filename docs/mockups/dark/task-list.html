@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="htmx-config" content='{"allowEval":false,"includeIndicatorStyles":false,"historyCacheSize":0,"allowScriptTags":false,"selfRequestsOnly":true}'>
+<meta name="referrer" content="no-referrer">
+<title>Planner · Razzie Cloud</title>
+<link rel="icon" href="../assets/razzie-cloud-logo-favicon.png">
+<link rel="stylesheet" href="../assets/pico.min.css">
+<link rel="stylesheet" href="../../../internal/web/static/planner.css">
+<link rel="stylesheet" href="../assets/account-header.css">
+<link rel="stylesheet" href="../task-list.css">
+<script defer src="../assets/htmx.min.js"></script>
+<script defer src="../task-list.js"></script>
+</head>
+<body>
+<div class="preview-bar">
+  <strong data-copy="Design preview"></strong>
+  <button id="theme"></button>
+  <button id="language"></button>
+</div>
+<header class="topbar"><div class="brand-group"><a class="brand" href="task-list.html"><img class="brand-mark" src="../assets/razzie-cloud-logo.png" alt="" width="46" height="46">Razzie Cloud</a><a class="service-name" href="task-list.html">Planner</a></div><div class="topbar-right"><div class="identity" ><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8 12 3 3 5-6"/></svg><div class="identity-copy"><a class="account-link" href="https://auth.example.invalid/" ><strong title="razzie">razzie</strong></a></div></div></div></header>
+<div class="app-layout">
+  <aside class="sidebar">
+    <p class="eyebrow" data-copy="Your boards"></p>
+    <nav><ul id="boards"></ul></nav>
+  </aside>
+  <main class="workspace">
+    <div class="heading"><h1></h1><button id="create" data-copy="+ New card"></button></div>
+    <div class="toolbar">
+      <div id="views" role="group">
+        <button id="columns"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M7 3v14M13 3v14"/></svg><span data-copy="Columns"></span></button>
+        <button id="list"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h1m4 0h11M2 10h1m4 0h11M2 15h1m4 0h11"/></svg><span data-copy="List"></span></button>
+      </div>
+      <div class="filters">
+        <select id="column"></select>
+        <div class="palette"><span class="color-dot"></span><select id="color"></select></div>
+      </div>
+    </div>
+    <div class="results"><span id="count" role="status"></span><button id="clear" data-copy="Clear filters"></button></div>
+    <div id="cards"></div>
+  </main>
+</div>
+<dialog aria-labelledby="editor-heading">
+  <article>
+    <h2 id="editor-heading"></h2>
+    <form hx-get="../fragments/updated.html" hx-target="#receipt" hx-params="none" hx-disabled-elt="find button[type=submit]" novalidate>
+      <label><span data-copy="Title"></span><input id="title" maxlength="160" required></label>
+      <label><span data-copy="Column"></span><select id="destination"></select></label>
+      <label><span data-copy="Color"></span><select id="shade"></select></label>
+      <p id="error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" class="secondary outline" id="cancel" data-copy="Cancel"></button><button type="submit" data-copy="Save changes"></button></div>
+      <div id="receipt" hidden></div>
+    </form>
+  </article>
+</dialog>
+</body></html>

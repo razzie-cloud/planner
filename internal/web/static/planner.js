@@ -8,7 +8,21 @@
   const parser = new commonmark.Parser();
   const writer = new commonmark.HtmlRenderer({safe: true});
   let state, board, screen, messages = {};
-  let filterColor = "";
+  let listView, filterColumn, filterColor;
+  function readView() {
+    let saved;
+    try { saved = JSON.parse(sessionStorage.getItem("planner.view." + board.id)); } catch {}
+    listView = typeof saved?.list === "boolean" ? saved.list : matchMedia("(max-width:760px)").matches;
+    filterColumn = board.column_ids.includes(saved?.column) ? saved.column : "";
+    filterColor = colors.includes(saved?.color) ? saved.color : "";
+  }
+  function updateView() {
+    picked = null;
+    try {
+      sessionStorage.setItem("planner.view." + board.id, JSON.stringify({list:listView, column:filterColumn, color:filterColor}));
+    } catch { /* Storage may be disabled. Keep the current view usable. */ }
+    renderBoard();
+  }
   const t = (source, values = {}) => (messages[source] || source).replace(/\{(\w+)\}/g, (match, key) => Object.hasOwn(values, key) ? String(values[key]) : match);
   const h = (source, values) => escape(t(source, values));
   const count = (n, one, many) => t(n === 1 ? one : many, {count:n});
@@ -26,7 +40,8 @@
     screen = state.screen;
     editingCard = null; picked = null; composer = null; pendingDrag = null; pendingColor = null;
     dirtyForms.clear();
-    filterColor = ""; colorSource = null; dragging = null; beforeDrop = null;
+    if (board) readView();
+    colorSource = null; dragging = null; beforeDrop = null;
     document.title = (board?.name || (screen === "types" ? t("Board types") : t("Your boards"))) + " · " + t("Planner") + " · Razzie Cloud";
     if (screen === "types") resetType();
     render();
@@ -117,6 +132,14 @@
   function placeCard(column, before = "end", title = t("Place here")) {
     return picked?.kind === "card" ? `<button type="button" class="place-card" data-place-card="${column}" data-before="${before}" aria-label="${escape(title)}">${h("Place here")}</button>` : "";
   }
+  function columnOptions() {
+    return board.column_ids.map((id, i) => `<option value="${id}">${escape(columnName(board,i))}</option>`).join("");
+  }
+  function renderTicket(card, i, name) {
+    const handle = listView ? "" : `<button type="button" class="drag-handle" data-pick-card="${card.id}" aria-label="${h("Move {title}", {title:card.title})}" aria-pressed="${picked?.kind === "card" && picked.id === card.id}" title="${h("Drag card, or click to place")}">${grip}</button>`;
+    const move = listView ? `<button type="button" class="move-task" data-move="${card.id}" popovertarget="move-picker" aria-label="${h("Move {title}, current column: {column}", {title:card.title, column:name})}"><span>${escape(name)}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>` : "";
+    return `${placeCard(i, card.id, t("Place before {title}", {title:card.title}))}<article class="ticket tone-${card.color.toLowerCase()}${picked?.kind === "card" && picked.id === card.id ? " picked" : ""}" draggable="${!listView}" data-card="${card.id}" aria-label="${escape(card.title)}"><div class="ticket-top">${handle}<button type="button" class="ticket-title" data-edit="${card.id}">${escape(card.title)}</button>${colorTrigger(card.color, card.id, card.title)}</div>${card.description ? `<div class="ticket-summary markdown">${markdown(card.description)}</div>` : ""}${move}</article>`;
+  }
   function renderBoard() {
     if (!board) {
       $("#board-heading").textContent = t("Your first board awaits");
@@ -130,18 +153,34 @@
     if (boardLink) boardLink.textContent = board.name;
     $("#board-kind").textContent = boardType(board);
     document.title = board.name + " · " + t("Planner") + " · Razzie Cloud";
-    $("#board-total").textContent = filterColor ? t("{visible} of {total} cards", {visible:board.cards.filter(c => c.color === filterColor).length, total:board.cards.length}) : count(board.cards.length, "{count} card", "{count} cards");
+    if ($("#move-picker").matches(":popover-open")) $("#move-picker").hidePopover();
+    if (!board.column_ids.includes(filterColumn)) filterColumn = "";
+    const visible = board.cards.filter(card => (!filterColor || card.color === filterColor) &&
+      (!filterColumn || board.column_ids[card.column] === filterColumn));
+    const filtered = !!(filterColor || filterColumn);
+    $("#main").toggleAttribute("data-list-view", listView);
+    $("#board-scroll").setAttribute("aria-label", listView ? t("Task list") : t("Board columns; scroll horizontally to see more"));
+    $$("[data-view]").forEach(button => button.setAttribute("aria-pressed", (button.dataset.view === "list") === listView));
+    $("#filter-column").innerHTML = `<option value="">${h("All columns")}</option>` + columnOptions();
+    $("#filter-column").value = filterColumn;
+    $("#drag-guide").hidden = listView || !!filterColumn;
+    $("#clear-filters").hidden = !filtered;
+    $("#board-total").textContent = filtered ? t("{visible} of {total} cards", {visible:visible.length, total:board.cards.length}) : count(board.cards.length, "{count} card", "{count} cards");
     const filter = $("#filter-board");
-    filter.innerHTML = `${filterColor ? `<span class="color-dot tone-${filterColor.toLowerCase()}" aria-hidden="true"></span>` : ""}${h("Filter")}`;
+    filter.innerHTML = `${filterColor ? `<span class="color-dot tone-${filterColor.toLowerCase()}" aria-hidden="true"></span>` : ""}${filterColor ? h(filterColor) : h("All colors")}`;
     filter.setAttribute("aria-label", filterColor ? t("Filter by color: {color}", {color:colorLabel(filterColor)}) : t("Filter by color"));
     filter.title = filterColor ? colorLabel(filterColor) : t("Filter by color");
     const placeColumn = i => picked?.kind === "column" ? `<button type="button" class="place-column" data-place-column="${i}" aria-label="${i < board.columns.length ? h("Place column before {name}", {name:columnName(board,i)}) : h("Place column at the end")}">${h("Place here")}</button>` : "";
     if (composer !== null) $("#planner-app").append($("#quick-card"));
     $("#board").innerHTML = board.columns.map((_, i) => {
       const name = columnName(board, i);
-      const cards = board.cards.filter(c => c.column === i && (!filterColor || c.color === filterColor));
-      return `${placeColumn(i)}<section class="column${picked?.kind === "column" && picked.index === i ? " picked" : ""}" data-column="${i}" aria-labelledby="column-${i}"><div class="column-head"><button type="button" class="drag-handle" draggable="true" data-pick-column="${i}" aria-label="${h("Move column {name}", {name})}" aria-pressed="${picked?.kind === "column" && picked.index === i}" title="${h("Drag column, or click to place")}">${grip}</button><h2 id="column-${i}">${escape(name)}</h2><span class="column-count">${cards.length}</span></div><div class="card-list">${cards.map(card => `${placeCard(i, card.id, t("Place before {title}", {title:card.title}))}<article class="ticket tone-${card.color.toLowerCase()}${picked?.kind === "card" && picked.id === card.id ? " picked" : ""}" draggable="true" data-card="${card.id}" aria-label="${escape(card.title)}"><div class="ticket-top"><button type="button" class="drag-handle" data-pick-card="${card.id}" aria-label="${h("Move {title}", {title:card.title})}" aria-pressed="${picked?.kind === "card" && picked.id === card.id}" title="${h("Drag card, or click to place")}">${grip}</button><button type="button" class="ticket-title" data-edit="${card.id}">${escape(card.title)}</button>${colorTrigger(card.color, card.id, card.title)}</div>${card.description ? `<div class="ticket-summary markdown">${markdown(card.description)}</div>` : ""}</article>`).join("")}${placeCard(i, "end", t("Place at the end of {name}", {name}))}</div><button type="button" class="column-add" data-add="${i}">${h("+ Add card")}</button></section>`;
+      if (filterColumn && board.column_ids[i] !== filterColumn) return "";
+      const cards = visible.filter(card => card.column === i);
+      const tickets = cards.map(card => renderTicket(card, i, name)).join("");
+      if (listView) return tickets;
+      return `${placeColumn(i)}<section class="column${picked?.kind === "column" && picked.index === i ? " picked" : ""}" data-column="${i}" aria-labelledby="column-${i}"><div class="column-head"><button type="button" class="drag-handle" ${filterColumn ? "hidden" : ""} draggable="true" data-pick-column="${i}" aria-label="${h("Move column {name}", {name})}" aria-pressed="${picked?.kind === "column" && picked.index === i}" title="${h("Drag column, or click to place")}">${grip}</button><h2 id="column-${i}">${escape(name)}</h2><span class="column-count">${cards.length}</span></div><div class="card-list">${tickets}${placeCard(i, "end", t("Place at the end of {name}", {name}))}</div><button type="button" class="column-add" data-add="${i}">${h("+ Add card")}</button></section>`;
     }).join("") + placeColumn(board.columns.length);
+    if (listView && filtered && !visible.length) $("#board").innerHTML = `<p class="muted">${h("No matching cards")}</p>`;
     $("#placement-status").hidden = !picked;
     if (picked) {
       const title = picked.kind === "card" ? board.cards.find(c => c.id === picked.id).title : columnName(board,picked.index);
@@ -216,8 +255,15 @@
   }
   function mountComposer() {
     const column = $(`[data-column="${composer}"]`);
-    $(".column-add", column).hidden = true;
-    column.append($("#quick-card"));
+    $("#quick-target").hidden = !!column;
+    if (column) {
+      $(".column-add", column).hidden = true;
+      column.append($("#quick-card"));
+    } else {
+      $("#quick-column").innerHTML = columnOptions();
+      $("#quick-column").value = board.column_ids[composer];
+      $("#board-scroll").before($("#quick-card"));
+    }
     $("#quick-card").hidden = false;
   }
   function openComposer(column) {
@@ -227,6 +273,7 @@
     }
     composer = column;
     $("#quick-form").reset();
+    $("#quick-form").dataset.color = (listView && filterColor) || "Slate";
     delete $("#quick-form").dataset.requestID;
     $("#quick-feedback").textContent = "";
     refreshPreview($("#quick-description"));
@@ -240,7 +287,7 @@
     composer = null;
     dirtyForms.delete("quick-form");
     renderBoard();
-    $(`[data-add="${column}"]`)?.focus();
+    ($(`[data-add="${column}"]`) || $("#new-card")).focus();
   }
   function clearPick() {
     const previous = picked;
@@ -260,8 +307,14 @@
       board = await mutate("/api/boards/" + board.id, payload); state.board = board;
       if (composerID) composer = board.column_ids.indexOf(composerID);
       picked = null; renderBoard();
-      $(move.kind === "card" ? `[data-pick-card="${move.id}"]` : `[data-pick-column="${board.column_ids.indexOf(movedColumnID)}"]`)?.focus({preventScroll:true});
-      notice(t("Moved."));
+      if (move.fromList && listView) {
+        const card = board.cards.find(c => c.id === move.id);
+        ($(`[data-move="${card.id}"]`) || $("#clear-filters")).focus();
+        notice(t("Moved “{title}” to “{column}”.", {title:card.title, column:columnName(board,card.column)}));
+      } else {
+        $(move.kind === "card" ? `[data-pick-card="${move.id}"]` : `[data-pick-column="${board.column_ids.indexOf(movedColumnID)}"]`)?.focus({preventScroll:true});
+        notice(t("Moved."));
+      }
     } catch (error) { notice(error.message); }
     finally { pendingDrag = null; }
   }
@@ -327,6 +380,26 @@
       const ticket = event.target.closest(".ticket");
       if (ticket && !event.target.closest("a,input,textarea,select,summary") && !window.getSelection()?.toString()) openCard(ticket.dataset.card, $("[data-edit]", ticket));
       return;
+    }
+    if (button.dataset.view) {
+      listView = button.dataset.view === "list";
+      updateView();
+    }
+    if (button.id === "clear-filters") {
+      filterColumn = filterColor = "";
+      updateView();
+      $("#filter-column").focus();
+    }
+    if (button.dataset.move) {
+      const card = board.cards.find(c => c.id === button.dataset.move);
+      $("#move-picker").innerHTML = `<strong>${h("Move to")}</strong>` + board.columns.map((_, i) =>
+        `<button type="button" data-destination="${i}" data-task="${card.id}" aria-pressed="${card.column === i}" ${card.column === i ? "autofocus" : ""}>${escape(columnName(board,i))}</button>`).join("");
+    }
+    if (button.hasAttribute("data-destination")) {
+      $("#move-picker").hidePopover();
+      if (button.getAttribute("aria-pressed") !== "true") {
+        requestMove({kind:"card", id:button.dataset.task, column:Number(button.dataset.destination), before:"end", fromList:true});
+      }
     }
     if (button.id === "name-colors") {
       $("#color-picker").hidePopover();
@@ -403,9 +476,8 @@
       const color = button.dataset.swatch || "";
       if (colorSource.id === "filter-board") {
         filterColor = color;
-        picked = null;
         $("#color-picker").hidePopover();
-        renderBoard();
+        updateView();
         colorSource.focus({preventScroll:true});
       } else if (colorSource.dataset.color === "editor") {
         $("#card-form").dataset.color = color;
@@ -437,7 +509,8 @@
     if (button.hasAttribute("data-cancel-quick")) closeComposer();
     if (button.id === "new-board" || button.hasAttribute("data-create-board")) openBoard(null, button);
     if (button.hasAttribute("data-use-type")) openBoard(button.dataset.useType, button);
-    if (button.id === "new-card" || button.hasAttribute("data-add")) openComposer(Number(button.dataset.add || 0));
+    if (button.id === "new-card") openComposer(Math.max(0, board.column_ids.indexOf(filterColumn)));
+    if (button.hasAttribute("data-add")) openComposer(Number(button.dataset.add));
     if (button.hasAttribute("data-edit")) openCard(button.dataset.edit, button);
     if (button.id === "add-column") { dirtyForms.add("type-form"); const row = columnRow(); $("input", row).focus(); }
     if (button.id === "new-type") $("#type-name").focus();
@@ -473,6 +546,12 @@
       if (screen === "types") labelColumns();
       if (row) $("[data-pick-type]", row).focus();
     }
+    if (event.target.hasAttribute("data-destination") && ["ArrowUp", "ArrowDown"].includes(event.key)) {
+      event.preventDefault();
+      const options = $$("[data-destination]");
+      const delta = event.key === "ArrowUp" ? -1 : 1;
+      options[(options.indexOf(event.target) + delta + options.length) % options.length].focus();
+    }
     if (event.target.hasAttribute("data-swatch") && ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(event.key)) {
       event.preventDefault();
       const swatches = $$("[data-swatch]");
@@ -486,6 +565,11 @@
     const form = event.target.closest("form"); if (form) dirtyForms.add(form.id);
   });
   document.addEventListener("change", event => {
+    if (event.target.id === "filter-column") {
+      filterColumn = event.target.value;
+      updateView();
+    }
+    if (event.target.id === "quick-column") composer = board.column_ids.indexOf(event.target.value);
     if (event.target.id === "board-type") previewType();
   });
   document.addEventListener("submit", async event => {
@@ -530,7 +614,7 @@
         const id = editing ? editingCard.id : requestID;
         const payload = {kind:editing ? "edit_card" : "create_card", revision:board.revision, id,
           title:$(editing ? "#card-title" : "#quick-title").value.trim(), description:$(editing ? "#card-description" : "#quick-description").value,
-          color:editing ? form.dataset.color : "Slate", column_id:editing ? "" : board.column_ids[composer]};
+          color:form.dataset.color, column_id:editing ? "" : board.column_ids[composer]};
         const composerID = composer !== null ? board.column_ids[composer] : null;
         board = await mutate("/api/boards/" + board.id, payload); state.board = board; dirtyForms.delete(form.id);
         if (editing) { if (composerID) composer = board.column_ids.indexOf(composerID); renderBoard(); $("#card-dialog").close(); }

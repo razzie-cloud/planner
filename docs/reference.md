@@ -91,15 +91,32 @@ confirmation again. The board heading offers Rename board; the card editor offer
 permanent-deletion confirmation. Both check the current board revision. Failed
 changes keep drafts; dialog reload controls fetch current state for explicit retry.
 Renaming updates the heading, sidebar and browser title together.
-The board actions are New card, Filter, Rename board and Delete board. Filter uses
-the existing twelve-color picker with an All colors reset; its button shows the
-active color circle. **Filter → Name colors** opens a dialog for optional
-board-specific tooltips. Filter swatches, card color controls and the editor
-picker show the saved names alongside the localized standard colors. Saves use
-the normal revision lock; errors/conflicts retain drafts for explicit reload
-and retry. Column and board counts reflect the visible cards. Filtering
-keeps manual order, movement and composer drafts; the selection resets when leaving
-the board. New cards retain the default Slate color and may be hidden by a filter.
+
+### Board views
+
+**Columns** and **List** are available on every board. With no saved choice,
+Planner opens List through 760 px and Columns on wider screens. The tab remembers
+the selected view, column UUID and color separately for each board in session
+storage. Viewing and filtering leave the board revision and activity unchanged.
+
+List follows the manual column order and the card order within each column.
+Select the column name on a card to move it to the end of another column.
+This uses the same revision-checked move as drag and keyboard placement.
+The confirmation names the destination even when the card leaves the filtered
+list. Switch to Columns for precise placement and clear the column filter to
+reorder columns.
+
+Both filters apply together in either view. **Clear filters** restores the whole
+board. New cards target the filtered column by default. In List, the inline
+composer also lets you choose a destination and starts with the active color.
+In Columns, new cards still default to Slate. Changing views or filters keeps
+the current draft and its destination.
+
+The color filter uses the twelve-color picker. **Name colors** opens a dialog
+for optional board-specific tooltips. Filter swatches, card color controls and
+the editor show saved names alongside the localized standard colors. Saves use
+the normal revision lock and preserve drafts on errors for explicit retry.
+
 The inline composer and color picker stay inside the app region so navigation
 removes them, including after saving, canceling or moving columns. Overview pin
 buttons remain independently clickable within each whole-board tile.
