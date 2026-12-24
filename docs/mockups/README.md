@@ -9,6 +9,14 @@ Run `go run scripts/serve.go` from the parent checkout and open
 [the preview](http://127.0.0.1:8765/services/planner/docs/mockups/task-list.html).
 The [light](task-list.html) and [dark](dark/task-list.html) pages use Planner’s
 current stylesheet. Switch between English and Hungarian in the preview bar.
+Use **Reset demo** to restore both sample boards in the current tab.
+
+- Use the pen beside the board name to rename it. **Delete board** appears
+  directly below the board on the left. Confirming removes that sample board
+  from this tab.
+- The gold **New card** action sits beside the view selector on desktop.
+  **Color filter** opens twelve swatches and **Name colors**. Both views
+  share the color selection. Only List shows and applies the column filter.
 
 - On first opening each board, List is selected through 760 px and Columns above it.
   Switch views, visit Weekend trip, then return to Home projects. Each board keeps
@@ -20,16 +28,16 @@ current stylesheet. Switch between English and Hungarian in the preview bar.
   ([dark mode](dark/task-list-move-mobile.png)). Select a destination to append the card
   there immediately. A confirmation remains visible if the filters hide it.
   The colored tab opens the twelve swatches. Both menus support arrow keys and Escape.
-- Open any card to edit its title, column or color. New cards start with the active
-  filters. The compact sample editor uses a local HTMX receipt. Changes stay in
-  session storage. This preview omits descriptions, drag controls and board management.
+- Open any card to edit its title, column or color. In List, new cards start with
+  the active filters. The compact sample editor uses a local HTMX receipt. Changes stay in
+  session storage. This preview omits descriptions and drag controls.
 
-Compare [List](task-list-mobile.png), [Columns](task-columns-mobile.png),
+Compare [desktop](task-columns-desktop.png), [dark desktop](dark/task-columns-desktop.png),
+[List](task-list-mobile.png), [Columns](task-columns-mobile.png),
 [combined filters](dark/task-list-filtered-mobile.png) and
 [Hungarian List](dark/task-list-hu-mobile.png).
 
-
-## Screens
+## Earlier design screens
 
 | Screen | Light | Dark | Screenshots |
 | --- | --- | --- | --- |

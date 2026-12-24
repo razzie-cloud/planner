@@ -248,3 +248,15 @@ publish/select `PLANNER_IMAGE_TAG` before deploying. Local use also needs
 - See the [mobile list](screenshots/board-dark-mobile.png) and move menus in
   [English](screenshots/list-move-light-mobile.png) and
   [Hungarian](screenshots/list-move-hu-dark-mobile.png).
+
+## Board controls — 24 December 2026
+
+The [light](mockups/task-list.html) and [dark](mockups/dark/task-list.html)
+previews share the production toolbar styles. Checked both languages and themes
+at 320, 390, 768, 1024, 1200, 1440 and 2560 px in Brave. Verified the view
+selector, color swatches, List column filter, rename pen and separate delete
+confirmation. Both views keep Delete board directly below the board on the
+left, even when the footer sits at the bottom of a tall page.
+
+Production browser tests use signed fixtures, the real handlers and disposable
+PostgreSQL. Mockup edits and deletion affect sample data in the current tab.

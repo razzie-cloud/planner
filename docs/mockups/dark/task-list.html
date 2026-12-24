@@ -19,27 +19,42 @@
   <strong data-copy="Design preview"></strong>
   <button id="theme"></button>
   <button id="language"></button>
+  <button id="reset" data-copy="Reset demo"></button>
 </div>
-<header class="topbar"><div class="brand-group"><a class="brand" href="task-list.html"><img class="brand-mark" src="../assets/razzie-cloud-logo.png" alt="" width="46" height="46">Razzie Cloud</a><a class="service-name" href="task-list.html">Planner</a></div><div class="topbar-right"><div class="identity" ><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8 12 3 3 5-6"/></svg><div class="identity-copy"><a class="account-link" href="https://auth.example.invalid/" ><strong title="razzie">razzie</strong></a></div></div></div></header>
+<header class="topbar"><div class="brand-group"><a class="brand" href="task-list.html"><img class="brand-mark" src="../assets/razzie-cloud-logo.png" alt="" width="46" height="46">Razzie Cloud</a><a class="service-name" href="task-list.html">Planner</a></div><div class="topbar-right"><div class="identity"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8 12 3 3 5-6"/></svg><div class="identity-copy"><a class="account-link" href="https://auth.example.invalid/"><strong title="razzie">razzie</strong></a></div></div></div></header>
 <div class="app-layout">
   <aside class="sidebar">
     <p class="eyebrow" data-copy="Your boards"></p>
     <nav><ul id="boards"></ul></nav>
   </aside>
-  <main class="workspace">
-    <div class="heading"><h1></h1><button id="create" data-copy="+ New card"></button></div>
-    <div class="toolbar">
-      <div id="views" role="group">
-        <button id="columns"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M7 3v14M13 3v14"/></svg><span data-copy="Columns"></span></button>
-        <button id="list"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h1m4 0h11M2 10h1m4 0h11M2 15h1m4 0h11"/></svg><span data-copy="List"></span></button>
+  <main class="workspace" id="main">
+    <div class="page-heading">
+      <div><p class="eyebrow" id="board-kind"></p>
+        <div class="board-title">
+          <h1 id="board-heading"></h1>
+          <button type="button" class="text-action" id="rename-board" aria-haspopup="dialog" aria-controls="board-dialog"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14Z"/></svg></button>
+        </div>
       </div>
-      <div class="filters">
-        <select id="column"></select>
-        <div class="palette"><span class="color-dot"></span><select id="color"></select></div>
+      <div class="inline board-actions"><button type="button" id="new-card"><span data-copy="+ New card"></span></button>
+        <div class="board-toolbar">
+          <div id="board-views" role="group">
+            <button type="button" id="columns"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M7 3v14M13 3v14"/></svg><span data-copy="Columns"></span></button>
+            <button type="button" id="list"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h1m4 0h11M2 10h1m4 0h11M2 15h1m4 0h11"/></svg><span data-copy="List"></span></button>
+          </div>
+          <select hidden id="filter-column"></select>
+          <button type="button" id="filter-board"></button>
+        </div>
       </div>
     </div>
-    <div class="results"><span id="count" role="status"></span><button id="clear" data-copy="Clear filters"></button></div>
-    <div id="cards"></div>
+    <div class="guide-row">
+      <span id="count" class="badge" role="status"></span>
+      <button id="clear" class="text-action" data-copy="Clear filters" hidden></button>
+    </div>
+    <div id="board-scroll" class="board-scroll"><div id="cards" class="board"></div></div>
+    <button id="delete-board" class="text-action" aria-haspopup="dialog" aria-controls="board-dialog" data-copy="Delete board"></button>
+    <footer class="workspace-footer">
+      <span>Razzie Cloud · <span data-copy="Planner"></span></span>
+    </footer>
   </main>
 </div>
 <dialog aria-labelledby="editor-heading">
@@ -52,6 +67,19 @@
       <p id="error" role="alert"></p>
       <div class="dialog-actions"><button type="button" class="secondary outline" id="cancel" data-copy="Cancel"></button><button type="submit" data-copy="Save changes"></button></div>
       <div id="receipt" hidden></div>
+    </form>
+  </article>
+</dialog>
+<dialog id="board-dialog" aria-labelledby="action-heading">
+  <article>
+    <h2 id="action-heading"></h2>
+    <form hx-get="../fragments/updated.html" hx-target="#receipt" hx-params="none" hx-disabled-elt="find button[type=submit]" novalidate>
+      <div id="fields"></div>
+      <p id="action-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="secondary outline" id="dismiss" data-copy="Cancel"></button>
+        <button type="submit" id="apply"></button>
+      </div>
     </form>
   </article>
 </dialog>

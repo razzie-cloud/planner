@@ -84,13 +84,18 @@ outlines; nested controls and Markdown links retain their actions. Descriptions
 render safe Markdown directly on cards. A colored top border joins a down-chevron
 color tab. The twelve-color popup uses a four-column native popover and CSS anchors.
 Overview columns count cards inside their color circles. Board creation uses a
-centered native dialog, including when started from a type. Deletion confirms
+centered native dialog, including when started from a type.
+
+**Delete board** directly below the board on the left asks for confirmation before
 permanent removal of the board and all cards, then checks the owner and revision
 under the same row lock as edits. Stale deletion requires explicit reload and
-confirmation again. The board heading offers Rename board; the card editor offers Delete card with
-permanent-deletion confirmation. Both check the current board revision. Failed
-changes keep drafts; dialog reload controls fetch current state for explicit retry.
-Renaming updates the heading, sidebar and browser title together.
+confirmation again.
+
+The pen beside the board name opens **Rename board**. Renaming updates the
+heading, sidebar and browser title together. The card editor offers **Delete card**
+with permanent-deletion confirmation. Both actions check the current board
+revision. Failed changes keep drafts. Dialog reload controls fetch the current
+state for an explicit retry.
 
 ### Board views
 
@@ -103,16 +108,18 @@ List follows the manual column order and the card order within each column.
 Select the column name on a card to move it to the end of another column.
 This uses the same revision-checked move as drag and keyboard placement.
 The confirmation names the destination even when the card leaves the filtered
-list. Switch to Columns for precise placement and clear the column filter to
-reorder columns.
+list. Switch to Columns for precise placement and column reordering.
 
-Both filters apply together in either view. **Clear filters** restores the whole
-board. New cards target the filtered column by default. In List, the inline
+The color filter applies in both views. List also filters by column. Columns
+shows every column and remembers the selection for the next visit to List.
+**Clear filters** resets the filters in the current view. In List, the inline
 composer also lets you choose a destination and starts with the active color.
 In Columns, new cards still default to Slate. Changing views or filters keeps
 the current draft and its destination.
 
-The color filter uses the twelve-color picker. **Name colors** opens a dialog
+**Color filter** opens the twelve-color picker. Choosing a color replaces the
+overlapping swatches with that color and its name. **All colors** clears the
+color selection. **Name colors** opens a dialog
 for optional board-specific tooltips. Filter swatches, card color controls and
 the editor show saved names alongside the localized standard colors. Saves use
 the normal revision lock and preserve drafts on errors for explicit retry.
